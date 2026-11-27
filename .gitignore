@@ -1,0 +1,14 @@
+# 有版權或可重新產生的資料，不進版控
+music/*
+!music/download_youtube.py
+minecraft/
+library/
+output/
+temp_demucs/
+__pycache__/
+*.wav
+*.mp3
+*.mp4
+*.ogg
+*.npy
+*.npz
