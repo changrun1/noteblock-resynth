@@ -1,4 +1,8 @@
-"""在真的 1.20.1 伺服器上驗證 v2 電路。
+"""在真的 1.20.1 伺服器上驗證紅石電路（需要 output/redstone_server/server.jar 與啟動器附的 Java 17）。
+
+    python tools/redstone_test.py          # v2：時序與方塊狀態
+    python tools/redstone_test.py --v1     # 舊版電路（legacy/generate_datapack.py）
+    python tools/redstone_test.py --build output/datapack_v2_小幸運   # 整首歌的分區建造
 
 1. 產生測試歌：每 tick 塞滿（或接近塞滿）、偶數/奇數交錯，含 snare（沙子）與多種樂器
 2. 用 generate_datapack_v2 產生 datapack，另加一個測試用 datapack：每 tick 記錄每個音符盒第一次 powered=true 的 gametime
@@ -21,7 +25,7 @@ SRV = ROOT / "output" / "redstone_server"
 JAVA = Path.home() / "AppData/Local/Packages/Microsoft.4297127D64EC6_8wekyb3d8bbwe/LocalCache/Local/runtime/java-runtime-gamma/windows-x64/java-runtime-gamma/bin/java.exe"
 ORIGIN = (0, 100, 0)
 sys.path.insert(0, str(ROOT))
-import generate_datapack_v2 as g2  # noqa: E402
+from noteblock import layout as g2  # noqa: E402
 
 INSTR = ["harp2", "bassattack", "bd", "snare", "hat", "guitar", "flute", "bell", "icechime", "xylobone",
          "iron_xylophone", "cow_bell", "didgeridoo", "bit", "banjo", "pling"]
@@ -96,9 +100,7 @@ def main():
     tmp = ROOT / "output" / "redstone_test"
     tmp.mkdir(parents=True, exist_ok=True)
     (tmp / "test_song.json").write_text(json.dumps(cmds), encoding="utf-8")
-    subprocess.run([sys.executable, str(ROOT / "generate_datapack_v2.py"), "--input", str(tmp / "test_song.json"),
-                    "--output-dir", str(tmp)], check=True)
-    placements = json.load(open(tmp / "placements.json", encoding="utf-8"))
+    placements = g2.write_datapack(cmds, tmp)
 
     # 全新的平坦世界
     world = SRV / "world"
@@ -123,7 +125,7 @@ def main():
         s.send("reload")
         time.sleep(3)
         s.send(f"execute positioned {ORIGIN[0]} {ORIGIN[1]} {ORIGIN[2]} run function music:play")
-        s.wait_for(r"z=\+3", timeout=180)
+        s.wait_for("建造完成", timeout=180)
         s.send("function probe:check")
         s.wait_for("CHECK_DONE", timeout=60)
         bad = [l for l in s.log if "BAD n" in l or "NOAIR n" in l]
@@ -178,7 +180,7 @@ def main_v1():
     tmp = ROOT / "output" / "redstone_test_v1"
     tmp.mkdir(parents=True, exist_ok=True)
     (tmp / "test_song.json").write_text(json.dumps(cmds), encoding="utf-8")
-    subprocess.run([sys.executable, str(ROOT / "generate_datapack.py"), "--input", str(tmp / "test_song.json"),
+    subprocess.run([sys.executable, str(ROOT / "legacy" / "generate_datapack.py"), "--input", str(tmp / "test_song.json"),
                     "--output-dir", str(tmp)], check=True)
     by = {}
     for c in cmds:
@@ -236,7 +238,12 @@ def main_v1():
 
 
 if __name__ == "__main__":
-    main_v1() if "--v1" in sys.argv else main()
+    if "--v1" in sys.argv:
+        main_v1()
+    elif "--build" in sys.argv:
+        build_test(sys.argv[sys.argv.index("--build") + 1])
+    else:
+        main()
 
 
 def build_test(dp_dir, n_samples=40):
@@ -257,7 +264,7 @@ def build_test(dp_dir, n_samples=40):
         s.send("reload")
         time.sleep(3)
         s.send(f"execute positioned {ORIGIN[0]} {ORIGIN[1]} {ORIGIN[2]} run function music:play")
-        s.wait_for(r"z=\+3", timeout=1800)
+        s.wait_for("建造完成", timeout=1800)
         build_s = time.time() - t0
         s.send("forceload query")
         time.sleep(1)

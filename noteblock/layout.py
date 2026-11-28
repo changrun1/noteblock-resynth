@@ -1,4 +1,4 @@
-"""音符盒 datapack v2 佈局：兩層獨立中繼器線（偶數/奇數 tick），每 tick 52 個音符盒。
+"""紅石音符盒 datapack（v2 佈局）：兩層獨立中繼器線（偶數/奇數 tick），每 tick 52 個音符盒。
 
 座標（相對原點，第 k 段中心 x0 = 3k）：
   偶數層：石頭 y=3、紅石粉 y=4、音符盒 y=3、樂器方塊 y=2、音符盒上方空氣 y=4
@@ -16,12 +16,14 @@ from pathlib import Path
 
 import numpy as np
 
-ROOT = Path(__file__).resolve().parent
+from .config import MAX_DIST
+
 NS = "music"
 ZMAX = 13
 LAYER = {0: {"stone": 3, "dust": 4}, 1: {"stone": 0, "dust": 1}}  # 0=偶數 tick, 1=奇數 tick
-CAM_Y = 7.0
-MAX_DIST = 48.0
+CAM_Y = 7.0      # 鏡頭（耳朵）高度
+CAM_DX = -0.25   # 鏡頭相對波前的 x：偶數層音符盒平均在 1.5τ+0.5、奇數層 1.5τ-1，取中間
+SEC = 170        # 分區建造：每區 170 段 = 510 格（≤100 區塊）
 INSTRUMENT_BLOCK = {
     "harp": "minecraft:dirt", "harp2": "minecraft:dirt", "bass": "minecraft:oak_planks",
     "bassattack": "minecraft:oak_planks", "bd": "minecraft:stone", "snare": "minecraft:sand",
@@ -175,34 +177,28 @@ def station(n_ticks, cam):
     return s
 
 
-def main():
-    ap = argparse.ArgumentParser()
-    ap.add_argument("--input", required=True)
-    ap.add_argument("--output-dir", default=str(ROOT / "output" / "datapack_v2"))
-    ap.add_argument("--pack-format", type=int, default=15)
-    a = ap.parse_args()
-    commands = json.load(open(a.input, encoding="utf-8"))
+def write_datapack(commands, out_dir, pack_format=15, verbose=True):
+    """產生 datapack 到 out_dir/music_pack，並寫出 placements.json（每個音符盒的位置，模擬用）。"""
+    out_dir = Path(out_dir)
     placements, dropped, seg_count = assign(commands)
     x_end = 3 * seg_count + 2
-    print(f"{len(commands)} hits → 放置 {len(placements)}，超出容量丟棄 {dropped}；{seg_count} 段、長 {x_end} 格")
+    cam = (CAM_DX, CAM_Y, 0.5)
+    if verbose:
+        print(f"{len(commands)} hits → 放置 {len(placements)}，超出容量丟棄 {dropped}；{seg_count} 段、長 {x_end} 格")
+        print(f"平均距離增益 {mean_gain(placements, CAM_DX):.3f}")
 
-    cam_dx = -0.25  # 偶數層音符盒平均在 1.5τ+0.5、奇數層 1.5τ-1，取中間
-    cam = (cam_dx, CAM_Y, 0.5)
-    print(f"平均距離增益 {mean_gain(placements, cam_dx):.3f}")
-
-    dp = Path(a.output_dir) / "music_pack"
+    dp = out_dir / "music_pack"
     if dp.exists():
         shutil.rmtree(dp)
-    fd = dp / "data" / NS / ("function" if a.pack_format >= 45 else "functions")
+    fd = dp / "data" / NS / ("function" if pack_format >= 45 else "functions")
     fd.mkdir(parents=True)
-    (dp / "pack.mcmeta").write_text(json.dumps({"pack": {"pack_format": a.pack_format, "description": "Note block music v2"}}), encoding="utf-8")
+    (dp / "pack.mcmeta").write_text(json.dumps({"pack": {"pack_format": pack_format, "description": "Note block music v2"}}), encoding="utf-8")
     at_origin = "execute at @e[type=marker,tag=music_origin,limit=1] run"
     per_seg = build_commands(placements, seg_count)
     n_ticks = max(p["tick"] for p in placements) + 60
     per_seg[0] = station(n_ticks, cam) + per_seg[0]
-    # 分區建造：一次只強制載入一區（約 510 格、≤100 區塊），確認全部載入才放方塊，蓋完就解除。
+    # 分區建造：一次只強制載入一區，確認全部載入才放方塊，蓋完就解除。
     # 播放時只保留起點控制台那 4 個區塊強制載入，其餘由跟著鏡頭移動的玩家自己載入。
-    SEC = 170  # 每區 170 段 = 510 格
     origin_area = f"~-12 ~{-ZMAX - 2} ~2 ~{ZMAX + 2}"
     sections = [list(range(i, min(i + SEC, seg_count))) for i in range(0, seg_count, SEC)]
     rm_all = [f"{at_origin} forceload remove {origin_area}"]
@@ -248,10 +244,19 @@ def main():
                           f"{at_origin} forceload add {origin_area}",
                           f"say 開始分區建造，共 {len(sections)} 區", f"schedule function {NS}:sec_0_load 20t"])
     write_fn(fd, "unload", rm_all)
-    build = [None] * total_cmds
-    chunks = sections
-    json.dump(placements, open(Path(a.output_dir) / "placements.json", "w", encoding="utf-8"))
-    print(f"{len(build)} 指令、{len(chunks)} 區 → {dp}")
+    json.dump(placements, open(out_dir / "placements.json", "w", encoding="utf-8"))
+    if verbose:
+        print(f"{total_cmds} 指令、{len(sections)} 區 → {dp}")
+    return placements
+
+
+def main():
+    ap = argparse.ArgumentParser(description="指令 JSON → 紅石音符盒 datapack（v2 佈局）")
+    ap.add_argument("--input", required=True, help="minecraft_commands.json")
+    ap.add_argument("--output-dir", required=True)
+    ap.add_argument("--pack-format", type=int, default=15, help="15 = 1.20.1")
+    a = ap.parse_args()
+    write_datapack(json.load(open(a.input, encoding="utf-8")), a.output_dir, a.pack_format)
 
 
 if __name__ == "__main__":
