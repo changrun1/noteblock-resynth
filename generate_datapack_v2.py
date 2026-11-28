@@ -80,11 +80,14 @@ def assign(commands):
 
 
 def build_commands(placements, seg_count):
-    cmds = []
+    """回傳每一段的指令列表（list of list）。"""
+    per_seg = []
     by_seg = defaultdict(list)
     for p in placements:
         by_seg[p["seg"]].append(p)
     for k in range(seg_count):
+        cmds = []
+        per_seg.append(cmds)
         x0 = 3 * k
         # 第 k 段擁有 x0..x0+2（x0-1 是上一段的連接欄，不能清）；第 0 段另外清 x=-1
         x_lo = -1 if k == 0 else x0
@@ -105,7 +108,7 @@ def build_commands(placements, seg_count):
                 cmds.append(f"setblock ~{x} ~{y - 2} ~{z} minecraft:glass")  # 支撐
             cmds.append(f"setblock ~{x} ~{y - 1} ~{z} {blk}")
             cmds.append(f"setblock ~{x} ~{y} ~{z} minecraft:note_block[note={p['note']}]")
-    return cmds
+    return per_seg
 
 
 def mean_gain(placements, cam_dx, cam_y=CAM_Y):
@@ -200,24 +203,56 @@ def main():
     fd.mkdir(parents=True)
     (dp / "pack.mcmeta").write_text(json.dumps({"pack": {"pack_format": a.pack_format, "description": "Note block music v2"}}), encoding="utf-8")
     at_origin = "execute at @e[type=marker,tag=music_origin,limit=1] run"
-    build = build_commands(placements, seg_count) + station(x_end + 50, cam)
-    chunks = [build[i:i + 8000] for i in range(0, len(build), 8000)]
-    fl_add, fl_rm = [], []
-    for x0 in range(-12, x_end + 1, 1000):
-        area = f"~{x0} ~{-ZMAX - 2} ~{min(x0 + 999, x_end)} ~{ZMAX + 2}"
-        fl_add.append(f"{at_origin} forceload add {area}")
-        fl_rm.append(f"{at_origin} forceload remove {area}")
+    per_seg = build_commands(placements, seg_count)
+    per_seg[0] = station(x_end + 50, cam) + per_seg[0]
+    # 分區建造：一次只強制載入一區（約 510 格、≤100 區塊），確認全部載入才放方塊，蓋完就解除。
+    # 播放時只保留起點控制台那 4 個區塊強制載入，其餘由跟著鏡頭移動的玩家自己載入。
+    SEC = 170  # 每區 170 段 = 510 格
+    origin_area = f"~-12 ~{-ZMAX - 2} ~2 ~{ZMAX + 2}"
+    sections = [list(range(i, min(i + SEC, seg_count))) for i in range(0, seg_count, SEC)]
+    rm_all = [f"{at_origin} forceload remove {origin_area}"]
+    total_cmds = 0
+    for j, segs in enumerate(sections):
+        xa, xb = 3 * segs[0] - 2, 3 * segs[-1] + 3
+        area = f"~{xa} ~{-ZMAX - 2} ~{xb} ~{ZMAX + 2}"
+        rm_all.append(f"{at_origin} forceload remove {area}")
+        cmds = [c for k in segs for c in per_seg[k]]
+        total_cmds += len(cmds)
+        batches = [cmds[i:i + 8000] for i in range(0, len(cmds), 8000)]
+        # 等待：檢查這一區每個區塊都載入了
+        checks = ["scoreboard players set #ok music_build 1"]
+        # 檢查點間距 ≤15 且都在強制載入範圍內 → 範圍內每個區塊至少被檢查一次
+        for cx in sorted(set(list(range(xa, xb + 1, 15)) + [xb])):
+            for cz in (-15, 0, 15):
+                checks.append(f"execute at @e[type=marker,tag=music_origin,limit=1] unless loaded ~{cx} ~ ~{cz} "
+                              f"run scoreboard players set #ok music_build 0")
+        # 最後一區蓋完：起點控制台重新強制載入（第 0 區的範圍與它重疊，解除時會一起被解除）
+        if j + 1 < len(sections):
+            finish = [f"schedule function {NS}:sec_{j + 1}_load 1t"]
+        else:
+            finish = [f"{at_origin} forceload add {origin_area}",
+                      "say 建造完成！起點旁 z=+3 的按鈕開始、z=-3 的按鈕重設"]
+        write_fn(fd, f"sec_{j}_load", [f"{at_origin} forceload add {area}", f"schedule function {NS}:sec_{j}_wait 10t"])
+        write_fn(fd, f"sec_{j}_wait", checks + [
+            f"execute if score #ok music_build matches 1 run function {NS}:sec_{j}_b0",
+            f"execute if score #ok music_build matches 0 run schedule function {NS}:sec_{j}_wait 5t"])
+        for i, ch in enumerate(batches):
+            write_fn(fd, f"sec_{j}_b{i}_raw", ch)
+            if i + 1 < len(batches):
+                tail = [f"schedule function {NS}:sec_{j}_b{i + 1} 1t"]
+            else:
+                tail = [f"{at_origin} forceload remove {area}", f"say 建造進度 {j + 1}/{len(sections)}"] + finish
+            write_fn(fd, f"sec_{j}_b{i}", [f"{at_origin} function {NS}:sec_{j}_b{i}_raw"] + tail)
     write_fn(fd, "play", [f"function {NS}:unload", "kill @e[type=marker,tag=music_origin]",
                           "execute align xyz run summon marker ~ ~ ~ {Tags:[\"music_origin\"]}",
-                          "gamerule commandBlockOutput false", *fl_add,
-                          "say 區塊強制載入中，5 秒後開始建造…", f"schedule function {NS}:build_0 100t"])
-    for i, ch in enumerate(chunks):
-        write_fn(fd, f"build_{i}_raw", ch)
-        nxt = f"schedule function {NS}:build_{i + 1} 1t" if i + 1 < len(chunks) else "say 建造完成！起點旁 z=+3 的按鈕開始、z=-3 的按鈕重設"
-        write_fn(fd, f"build_{i}", [f"{at_origin} function {NS}:build_{i}_raw", nxt])
-    write_fn(fd, "unload", fl_rm)
+                          "gamerule commandBlockOutput false", "scoreboard objectives add music_build dummy",
+                          f"{at_origin} forceload add {origin_area}",
+                          f"say 開始分區建造，共 {len(sections)} 區", f"schedule function {NS}:sec_0_load 20t"])
+    write_fn(fd, "unload", rm_all)
+    build = [None] * total_cmds
+    chunks = sections
     json.dump(placements, open(Path(a.output_dir) / "placements.json", "w", encoding="utf-8"))
-    print(f"{len(build)} 指令、{len(chunks)} 批 → {dp}")
+    print(f"{len(build)} 指令、{len(chunks)} 區 → {dp}")
 
 
 if __name__ == "__main__":

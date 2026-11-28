@@ -237,3 +237,45 @@ def main_v1():
 
 if __name__ == "__main__":
     main_v1() if "--v1" in sys.argv else main()
+
+
+def build_test(dp_dir, n_samples=40):
+    """完整歌曲 datapack 的建造測試：分區建造能否完成、遠端方塊是否正確、結束後強制載入是否只剩起點。"""
+    placements = json.load(open(Path(dp_dir) / "placements.json", encoding="utf-8"))
+    world = SRV / "world"
+    if world.exists():
+        shutil.rmtree(world)
+    dps = world / "datapacks"
+    dps.mkdir(parents=True)
+    shutil.copytree(Path(dp_dir) / "music_pack", dps / "music_pack")
+    step = max(1, len(placements) // n_samples)
+    sample = placements[::step]
+    s = Server()
+    t0 = time.time()
+    try:
+        s.wait_for(r"Done \(")
+        s.send("reload")
+        time.sleep(3)
+        s.send(f"execute positioned {ORIGIN[0]} {ORIGIN[1]} {ORIGIN[2]} run function music:play")
+        s.wait_for(r"z=\+3", timeout=1800)
+        build_s = time.time() - t0
+        s.send("forceload query")
+        time.sleep(1)
+        for p in sample:
+            s.send(f"forceload add {ORIGIN[0] + p['x']} {ORIGIN[2] + p['z']}")
+        time.sleep(5)
+        for i, p in enumerate(sample):
+            x, y, z = ORIGIN[0] + p["x"], ORIGIN[1] + p["y"], ORIGIN[2] + p["z"]
+            inst = g2.INSTRUMENT_NAME[p["instrument"]]
+            s.send(f"execute unless block {x} {y} {z} minecraft:note_block[instrument={inst},note={p['note']}] run say BAD s{i} x={p['x']}")
+        s.send("say SAMPLE_DONE")
+        s.wait_for("SAMPLE_DONE", timeout=60)
+    finally:
+        s.send("stop")
+        s.p.wait(timeout=120)
+    fq = [l for l in s.log if "forceload" in l.lower() or "force loaded" in l.lower() or "chunks" in l.lower()]
+    bad = [l for l in s.log if "BAD s" in l]
+    prog = [l for l in s.log if "建造進度" in l]
+    rep = {"build_seconds": round(build_s), "sections_logged": len(prog), "samples": len(sample), "bad": len(bad),
+           "bad_examples": bad[:5], "forceload_after_build": [l[-160:] for l in fq if "query" in l.lower() or "force" in l.lower()][:4]}
+    print(json.dumps(rep, ensure_ascii=False, indent=2))
