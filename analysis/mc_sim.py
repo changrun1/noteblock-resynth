@@ -127,6 +127,29 @@ def render(commands, samples, redstone=False, channels=False, listener=None, lay
     return out.astype(np.float32), dict(stats)
 
 
+def render_placements(placements, samples, cam_dx=-0.25, cam_y=7.0, channels=True):
+    """v2 佈局：依實際方塊位置與鏡頭（每 gt 前進 1.5 格）算距離衰減。"""
+    n_ticks = max(p["tick"] for p in placements) + 1
+    out = np.zeros(int(n_ticks * TICK * SR) + 3 * SR)
+    active, st = [], defaultdict(int)
+    for p in sorted(placements, key=lambda q: q["tick"]):
+        t = p["tick"]
+        d = np.sqrt((p["x"] + 0.5 - (1.5 * t + cam_dx)) ** 2 + (p["y"] + 0.5 - cam_y) ** 2 + (p["z"]) ** 2)
+        gain = max(0.0, 1 - d / MAX_DIST)
+        y = samples.get(p["instrument"], p["note"])
+        start = int(round(t * TICK * SR))
+        if channels:
+            while active and active[0] <= start:
+                heapq.heappop(active)
+            if len(active) >= CHANNELS:
+                st["dropped_channels"] += 1
+                continue
+            heapq.heappush(active, start + len(y))
+        out[start:start + len(y)] += gain * y
+        st["played"] += 1
+    return out.astype(np.float32), dict(st)
+
+
 # ---------- metrics ----------
 def _mel(y):
     return librosa.feature.melspectrogram(y=y, sr=SR, n_fft=4096, hop_length=2205,

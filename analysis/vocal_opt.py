@@ -39,11 +39,17 @@ def scale_to_hits(G, pct=99):
     return G * (5.0 / max(np.percentile(G[G > thr], pct), 1e-9))
 
 
-def alloc(want_list, T):
-    """依序（優先權高的先）把每 tick 名額分給各來源的連續需求，回傳整數 hits 矩陣列表。"""
+def alloc(want_list, T, voice_len=None, max_voices=None):
+    """依序（優先權高的先）把每 tick 名額分給各來源的連續需求，回傳整數 hits 矩陣列表。
+    voice_len（每個音持續幾 tick）+ max_voices：同時發聲上限（遊戲 247 個聲道，滿了新聲音直接不播）。"""
     outs = [np.zeros_like(w) for w in want_list]
+    release = np.zeros(T + 400, int)
+    active = 0
     for t in range(T):
+        active -= release[t]
         left = CAP[t % 2]
+        if max_voices is not None:
+            left = min(left, max_voices - active)
         for w, q in zip(want_list, outs):
             col = np.minimum(w[:, t], 5)
             while left > 0:
@@ -52,6 +58,9 @@ def alloc(want_list, T):
                     break
                 q[k, t] += 1
                 left -= 1
+                if voice_len is not None:
+                    active += 1
+                    release[t + voice_len[k]] += 1
     return outs
 
 

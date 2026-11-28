@@ -21,7 +21,10 @@ def main():
     ap.add_argument("--iters", type=int, default=200)
     ap.add_argument("--l1", type=float, default=0.3)
     ap.add_argument("--bg", type=float, default=0.7)
+    ap.add_argument("--cap", type=int, default=0, help="每 tick 名額（0=舊電路 14/15；52=v2 電路）")
     a = ap.parse_args()
+    if a.cap:
+        vo.CAP = (a.cap, a.cap)
 
     sep = mc_sim.ROOT / "output" / "separated" / a.song
     v, _ = librosa.load(sep / "vocals.wav", sr=SR)
@@ -29,12 +32,12 @@ def main():
     n = min(len(v), len(b))
     v, b = v[:n], b[:n]
     mix = v + b
-    out_dir = mc_sim.ROOT / "output" / "song" / f"{a.song}_nmf_vocal"
+    out_dir = mc_sim.ROOT / "output" / "song" / f"{a.song}_nmf_vocal{'_cap' + str(a.cap) if a.cap else ''}"
     out_dir.mkdir(parents=True, exist_ok=True)
 
     game = Samples("game")
     labels, W = ceiling.build_templates(game)
-    cache = out_dir / "G_cache.npz"
+    cache = mc_sim.ROOT / "output" / "song" / f"{a.song}_nmf_vocal" / "G_cache.npz"
     if cache.exists():
         z = np.load(cache)
         Gv, Gb = z["Gv"], z["Gb"]
@@ -53,11 +56,17 @@ def main():
     midi, rms = vo.melody(v, T)
     L = vo.lead_matrix(midi, rms, labels, "harp2", retrig=2, max_hits=4)
     L = np.pad(L, ((0, 0), (0, max(0, T - L.shape[1]))))[:, :T]
-    ql, qv, qb = vo.alloc([L, Gv, Gb * a.bg], T)
+    if a.cap:  # v2：同時考慮 247 聲道（每個音佔到音檔播完）
+        vlen = np.array([int(np.ceil(len(game.get(*lab)) / ceiling.HOP)) for lab in labels])
+        ql, qv, qb = vo.alloc([L, Gv, Gb * a.bg], T, voice_len=vlen, max_voices=mc_sim.CHANNELS)
+    else:
+        ql, qv, qb = vo.alloc([L, Gv, Gb * a.bg], T)
     cmds = vo.to_commands(ql + qv + qb, labels)
     json.dump(cmds, open(out_dir / "minecraft_commands.json", "w", encoding="utf-8"), ensure_ascii=False)
     print(f"{len(cmds)} hits -> {out_dir / 'minecraft_commands.json'}")
 
+    if a.cap:  # 交給 v2 佈局，模擬 v2 的鏡頭與距離
+        return
     y, st = mc_sim.render(cmds, game, redstone=True, channels=True, listener="follow")
     y = y[:n]
     m = compare(mix, y)
