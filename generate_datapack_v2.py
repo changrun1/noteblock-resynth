@@ -135,49 +135,43 @@ def rel(target, here, center=False):
     return " ".join(f"~{t - h - off:.2f}".replace(".00", "") for t, h in zip(target, here))
 
 
-def station(x_end, cam):
-    """起點旁的指令方塊。開始鍵：標記玩家、放鏡頭、切旁觀者、放偶數層啟動紅石塊、觸發 CB2；
-    CB2 隔 1 gt 執行，放奇數層啟動紅石塊。"""
+def station(n_ticks, cam):
+    """起點旁的指令方塊（只有開始鍵）。
+    開始：標記玩家、放鏡頭盔甲座、放偶數層啟動紅石塊、觸發 CB2；CB2 隔 1 gt 執行，放奇數層啟動紅石塊。
+    鏡頭：玩家騎在隱形盔甲座上（視角可自由轉動），重複型指令方塊每 gt 把盔甲座往前推 1.5 格。
+    要重播就在新位置（或原地）再執行一次 /function music:play。"""
     kick_even, kick_odd = (-1, LAYER[0]["dust"], 0), (-1, LAYER[1]["dust"], 0)
     stand = "@e[type=armor_stand,tag=music_cam]"
-    nbt_stand = '{Tags:["music_cam","new"],Invisible:1b,Marker:1b,NoGravity:1b,Invulnerable:1b,Rotation:[-90f,35f]}'
-    s = []
-    start = [(-6, 4, 3 + i) for i in range(6)]
+    nbt_stand = '{Tags:["music_cam","new"],Invisible:1b,Marker:1b,NoGravity:1b,Invulnerable:1b}'
     cb2 = (-8, 4, 3)
-    cmds = ["tag @p add music_listener", f"kill {stand}",
-            None,  # summon
-            "gamemode spectator @a[tag=music_listener]",
-            None,  # kick even
-            None]  # trigger CB2
-    cmds[2] = f"summon armor_stand {rel(cam, start[2], center=True)} {nbt_stand}"
-    cmds[4] = f"setblock {rel(kick_even, start[4])} minecraft:redstone_block"
-    cmds[5] = f"setblock {rel((cb2[0], cb2[1] + 1, cb2[2]), start[5])} minecraft:redstone_block"
+    # 騎乘時眼睛約在盔甲座上方 1.27 格（Marker 盔甲座高度 0、玩家騎乘偏移 -0.35、眼高 1.62）
+    seat = (cam[0], cam[1] - 1.27, cam[2])
+    s = [f"setblock ~{cb2[0]} ~{cb2[1] + 1} ~{cb2[2]} minecraft:air"]  # 重建時先拿掉舊的觸發紅石塊
+    start = [(-6, 4, 3 + i) for i in range(5)]
+    cmds = ["tag @p add music_listener",
+            f"kill {stand}",
+            f"summon armor_stand {rel(seat, start[2], center=True)} {nbt_stand}",
+            f"setblock {rel(kick_even, start[3])} minecraft:redstone_block",
+            f"setblock {rel((cb2[0], cb2[1] + 1, cb2[2]), start[4])} minecraft:redstone_block"]
     for i, (pos, c) in enumerate(zip(start, cmds)):
         s.append(cb("impulse" if i == 0 else "chain", pos, "south", c, auto=i > 0))
     s.append(f"setblock ~{start[0][0]} ~{start[0][1] + 1} ~{start[0][2]} minecraft:stone_button[face=floor]")
     s.append(cb("impulse", cb2, "south", f"setblock {rel(kick_odd, cb2)} minecraft:redstone_block"))
-    # 鏡頭：每 gt 前進 1.5 格（每段 3 格、每段 2 gt）
+    one = "@e[type=armor_stand,tag=music_cam,tag=!new,limit=1]"
     chain = [
-        f"execute as @a[tag=music_listener,tag=!music_spec] if entity @e[type=armor_stand,tag=music_cam,tag=!new] run spectate {stand}[limit=1] @s".replace(f"{stand}[limit=1]", "@e[type=armor_stand,tag=music_cam,limit=1]"),
-        "execute if entity @e[type=armor_stand,tag=music_cam,tag=!new] run tag @a[tag=music_listener] add music_spec",
+        # 盔甲座生成後隔一 tick 才騎上去（客戶端要先收到這個實體）
+        f"execute as @a[tag=music_listener,tag=!music_rider] if entity {one} run ride @s mount {one}",
+        f"execute if entity {one} run tag @a[tag=music_listener] add music_rider",
         f"tag {stand} remove new",
         f"execute as {stand} at @s run tp @s ~1.5 ~ ~",
-        f"execute if entity @e[type=armor_stand,tag=music_cam,distance={x_end}..] run gamemode creative @a[tag=music_listener]",
-        f"kill @e[type=armor_stand,tag=music_cam,distance={x_end}..]",
-        f"execute unless entity {stand} run tag @a remove music_spec",
+        f"scoreboard players add {stand} music_t 1",
+        # 鏡頭自己數走了幾 tick，走滿就結束（跟控制台在哪無關）
+        f"kill @e[type=armor_stand,tag=music_cam,scores={{music_t={n_ticks}..}}]",
+        f"execute unless entity {stand} run tag @a remove music_rider",
         f"execute unless entity {stand} run tag @a remove music_listener",
     ]
     for i, c in enumerate(chain):
         s.append(cb("repeat" if i == 0 else "chain", (-10, 4, 3 + i), "south", c, auto=True))
-    # 重設：拿掉兩個啟動紅石塊與 CB2 的紅石塊、收鏡頭、切回創造
-    rs = [(-6, 4, -3 - i) for i in range(6)]
-    rcmds = [f"setblock {rel(kick_even, rs[0])} minecraft:air",
-             f"setblock {rel(kick_odd, rs[1])} minecraft:air",
-             f"setblock {rel((cb2[0], cb2[1] + 1, cb2[2]), rs[2])} minecraft:air",
-             "gamemode creative @a[tag=music_listener]", f"kill {stand}", "tag @a remove music_listener"]
-    for i, (pos, c) in enumerate(zip(rs, rcmds)):
-        s.append(cb("impulse" if i == 0 else "chain", pos, "north", c, auto=i > 0))
-    s.append(f"setblock ~{rs[0][0]} ~{rs[0][1] + 1} ~{rs[0][2]} minecraft:stone_button[face=floor]")
     return s
 
 
@@ -204,7 +198,8 @@ def main():
     (dp / "pack.mcmeta").write_text(json.dumps({"pack": {"pack_format": a.pack_format, "description": "Note block music v2"}}), encoding="utf-8")
     at_origin = "execute at @e[type=marker,tag=music_origin,limit=1] run"
     per_seg = build_commands(placements, seg_count)
-    per_seg[0] = station(x_end + 50, cam) + per_seg[0]
+    n_ticks = max(p["tick"] for p in placements) + 60
+    per_seg[0] = station(n_ticks, cam) + per_seg[0]
     # 分區建造：一次只強制載入一區（約 510 格、≤100 區塊），確認全部載入才放方塊，蓋完就解除。
     # 播放時只保留起點控制台那 4 個區塊強制載入，其餘由跟著鏡頭移動的玩家自己載入。
     SEC = 170  # 每區 170 段 = 510 格
@@ -231,7 +226,7 @@ def main():
             finish = [f"schedule function {NS}:sec_{j + 1}_load 1t"]
         else:
             finish = [f"{at_origin} forceload add {origin_area}",
-                      "say 建造完成！起點旁 z=+3 的按鈕開始、z=-3 的按鈕重設"]
+                      "say 建造完成！按起點旁的按鈕開始播放"]
         write_fn(fd, f"sec_{j}_load", [f"{at_origin} forceload add {area}", f"schedule function {NS}:sec_{j}_wait 10t"])
         write_fn(fd, f"sec_{j}_wait", checks + [
             f"execute if score #ok music_build matches 1 run function {NS}:sec_{j}_b0",
@@ -243,9 +238,13 @@ def main():
             else:
                 tail = [f"{at_origin} forceload remove {area}", f"say 建造進度 {j + 1}/{len(sections)}"] + finish
             write_fn(fd, f"sec_{j}_b{i}", [f"{at_origin} function {NS}:sec_{j}_b{i}_raw"] + tail)
-    write_fn(fd, "play", [f"function {NS}:unload", "kill @e[type=marker,tag=music_origin]",
+    write_fn(fd, "play", [f"function {NS}:unload",
+                          f"{at_origin} fill ~-12 ~3 ~-10 ~-4 ~6 ~14 minecraft:air",  # 拆掉上一次的控制台
+                          "kill @e[type=armor_stand,tag=music_cam]",
+                          "kill @e[type=marker,tag=music_origin]",
                           "execute align xyz run summon marker ~ ~ ~ {Tags:[\"music_origin\"]}",
                           "gamerule commandBlockOutput false", "scoreboard objectives add music_build dummy",
+                          "scoreboard objectives add music_t dummy",
                           f"{at_origin} forceload add {origin_area}",
                           f"say 開始分區建造，共 {len(sections)} 區", f"schedule function {NS}:sec_0_load 20t"])
     write_fn(fd, "unload", rm_all)
