@@ -24,20 +24,25 @@ import soundfile as sf
 from . import layout, simulate, solver
 from .config import OUTPUT, SR
 from .game import Samples
-from .separate import load_stems
+from .separate import load_mix, load_stems, song_key
 
 SAVES = Path(os.environ.get("APPDATA", "")) / ".minecraft" / "saves"
 
 
 def solve(song, instrumental=False, bg_weight=0.7):
-    v, b = load_stems(song)
-    mix = v + b
+    name = song_key(song)
+    if instrumental:
+        mix = load_mix(song)
+        v = b = None
+    else:
+        v, b = load_stems(song)
+        mix = v + b
     samples = Samples()
     labels, W = solver.build_templates(samples)
-    work = OUTPUT / "song" / f"{song}_v2"
+    work = OUTPUT / "song" / f"{name}_v2"
     work.mkdir(parents=True, exist_ok=True)
     cache = work / "G.npz"
-    old_cache = OUTPUT / "song" / f"{song}_nmf_vocal" / "G_cache.npz"  # 舊版流程留下的快取
+    old_cache = OUTPUT / "song" / f"{name}_nmf_vocal" / "G_cache.npz"  # 舊版流程留下的快取
     if not cache.exists() and old_cache.exists() and not instrumental:
         cache = old_cache
     if cache.exists():
@@ -106,18 +111,19 @@ def install(song, world):
 
 def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    ap.add_argument("--song", required=True, help="music/<歌名>.mp4")
-    ap.add_argument("--instrumental", action="store_true", help="純樂器：不分人聲、不抓旋律")
+    ap.add_argument("--song", required=True, help="歌名（對應 music/<歌名>.mp4/mp3/wav 等）或音檔路徑")
+    ap.add_argument("--instrumental", action="store_true", help="純樂器：不跑 Demucs、不抓人聲旋律")
     ap.add_argument("--bg", type=float, default=0.7, help="伴奏權重（有人聲時）")
     ap.add_argument("--no-preview", action="store_true", help="不做模擬與對比音檔")
     ap.add_argument("--install", metavar="世界名稱", action="append", default=[], help="裝進這個世界（可重複）")
     a = ap.parse_args()
+    name = song_key(a.song)
     cmds, mix, samples, work = solve(a.song, a.instrumental, a.bg)
-    placements = layout.write_datapack(cmds, OUTPUT / f"datapack_v2_{a.song}")
+    placements = layout.write_datapack(cmds, OUTPUT / f"datapack_v2_{name}")
     if not a.no_preview:
-        preview(a.song, placements, mix, samples, work, len(cmds))
+        preview(name, placements, mix, samples, work, len(cmds))
     for w in a.install:
-        install(a.song, w)
+        install(name, w)
 
 
 if __name__ == "__main__":

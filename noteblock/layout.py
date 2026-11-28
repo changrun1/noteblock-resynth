@@ -138,42 +138,51 @@ def rel(target, here, center=False):
 
 
 def station(n_ticks, cam):
-    """起點旁的指令方塊（只有開始鍵）。
-    開始：標記玩家、放鏡頭盔甲座、放偶數層啟動紅石塊、觸發 CB2；CB2 隔 1 gt 執行，放奇數層啟動紅石塊。
-    鏡頭：玩家騎在隱形盔甲座上（視角可自由轉動），重複型指令方塊每 gt 把盔甲座往前推 1.5 格。
-    要重播就在新位置（或原地）再執行一次 /function music:play。"""
+    """起點旁的指令方塊（一鍵播放／重播）。
+    開始：標記玩家、放鏡頭盔甲座、放偶數層啟動紅石塊、觸發 CB2；CB2 隔 1 gt 放奇數層啟動紅石塊。
+    脈衝復位：第 4/5 tick 自動拿掉啟動與 CB2 紅石塊，讓整條線隨下降緣復位；播完自動把玩家傳回起點旁，可原地再按重播。
+    鏡頭：玩家騎在隱形盔甲座上（視角可自由轉動），重複型指令方塊每 gt 把盔甲座往前推 1.5 格。"""
     kick_even, kick_odd = (-1, LAYER[0]["dust"], 0), (-1, LAYER[1]["dust"], 0)
     stand = "@e[type=armor_stand,tag=music_cam]"
     nbt_stand = '{Tags:["music_cam","new"],Invisible:1b,Marker:1b,NoGravity:1b,Invulnerable:1b}'
     cb2 = (-8, 4, 3)
+    cb2_trig = (cb2[0], cb2[1] + 1, cb2[2])
     # 騎乘時眼睛約在盔甲座上方 1.27 格（Marker 盔甲座高度 0、玩家騎乘偏移 -0.35、眼高 1.62）
     seat = (cam[0], cam[1] - 1.27, cam[2])
-    s = [f"setblock ~{cb2[0]} ~{cb2[1] + 1} ~{cb2[2]} minecraft:air"]  # 重建時先拿掉舊的觸發紅石塊
-    start = [(-6, 4, 3 + i) for i in range(5)]
-    cmds = ["tag @p add music_listener",
+    s = [f"setblock ~{cb2_trig[0]} ~{cb2_trig[1]} ~{cb2_trig[2]} minecraft:air"]  # 重建時先拿掉舊的觸發紅石塊
+    start = [(-6, 4, 3 + i) for i in range(6)]
+    cmds = ["tag @p remove music_rider",
+            "tag @p add music_listener",
             f"kill {stand}",
-            f"summon armor_stand {rel(seat, start[2], center=True)} {nbt_stand}",
-            f"setblock {rel(kick_even, start[3])} minecraft:redstone_block",
-            f"setblock {rel((cb2[0], cb2[1] + 1, cb2[2]), start[4])} minecraft:redstone_block"]
+            f"summon armor_stand {rel(seat, start[3], center=True)} {nbt_stand}",
+            f"setblock {rel(kick_even, start[4])} minecraft:redstone_block",
+            f"setblock {rel(cb2_trig, start[5])} minecraft:redstone_block"]
     for i, (pos, c) in enumerate(zip(start, cmds)):
         s.append(cb("impulse" if i == 0 else "chain", pos, "south", c, auto=i > 0))
     s.append(f"setblock ~{start[0][0]} ~{start[0][1] + 1} ~{start[0][2]} minecraft:stone_button[face=floor]")
     s.append(cb("impulse", cb2, "south", f"setblock {rel(kick_odd, cb2)} minecraft:redstone_block"))
     one = "@e[type=armor_stand,tag=music_cam,tag=!new,limit=1]"
-    chain = [
+    at_t = lambda n: f"execute if entity @e[type=armor_stand,tag=music_cam,scores={{music_t={n}}}] run"
+    chain_specs = [
         # 盔甲座生成後隔一 tick 才騎上去（客戶端要先收到這個實體）
-        f"execute as @a[tag=music_listener,tag=!music_rider] if entity {one} run ride @s mount {one}",
-        f"execute if entity {one} run tag @a[tag=music_listener] add music_rider",
-        f"tag {stand} remove new",
-        f"execute as {stand} at @s run tp @s ~1.5 ~ ~",
-        f"scoreboard players add {stand} music_t 1",
-        # 鏡頭自己數走了幾 tick，走滿就結束（跟控制台在哪無關）
-        f"kill @e[type=armor_stand,tag=music_cam,scores={{music_t={n_ticks}..}}]",
-        f"execute unless entity {stand} run tag @a remove music_rider",
-        f"execute unless entity {stand} run tag @a remove music_listener",
+        lambda _: f"execute as @a[tag=music_listener,tag=!music_rider] if entity {one} run ride @s mount {one}",
+        lambda _: f"execute if entity {one} run tag @a[tag=music_listener] add music_rider",
+        lambda _: f"tag {stand} remove new",
+        lambda _: f"execute as {stand} at @s run tp @s ~1.5 ~ ~",
+        lambda _: f"scoreboard players add {stand} music_t 1",
+        # 啟動脈衝維持 3-4 gt 後復位，下降緣會緊跟波前把整條中繼器線清回低電位，讓按鈕可重複按
+        lambda p: f"{at_t(4)} setblock {rel(kick_even, p)} minecraft:air",
+        lambda p: f"{at_t(4)} setblock {rel(cb2_trig, p)} minecraft:air",
+        lambda p: f"{at_t(5)} setblock {rel(kick_odd, p)} minecraft:air",
+        # 鏡頭自己數走了幾 tick，走滿就結束並把玩家傳回起點按鈕旁
+        lambda _: f"kill @e[type=armor_stand,tag=music_cam,scores={{music_t={n_ticks}..}}]",
+        lambda p: f"execute unless entity {stand} run tp @a[tag=music_listener] {rel((-5.5, 5.0, 4.5), p, center=True)}",
+        lambda _: f"execute unless entity {stand} run tag @a remove music_rider",
+        lambda _: f"execute unless entity {stand} run tag @a remove music_listener",
     ]
-    for i, c in enumerate(chain):
-        s.append(cb("repeat" if i == 0 else "chain", (-10, 4, 3 + i), "south", c, auto=True))
+    for i, make_c in enumerate(chain_specs):
+        pos = (-10, 4, 3 + i)
+        s.append(cb("repeat" if i == 0 else "chain", pos, "south", make_c(pos), auto=True))
     return s
 
 

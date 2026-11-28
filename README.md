@@ -1,61 +1,127 @@
-# 歌曲 → 紅石音符盒
+# noteblock-resynth
 
-把一首歌（含人聲）轉成 Minecraft Java 1.20.1 裡**真的由紅石觸發的音符盒**，產生 datapack：在遊戲裡執行一次就會蓋出整首歌的電路，按下按鈕後玩家被一路載著聽完。
+**不用模組、不用資源包：把任何歌（含人聲與歌詞）轉成 Minecraft Java 1.20.1 裡真的由紅石觸發的音符盒電路。**
 
-## 用法
+*Resynthesize any audio track — including singing vocals & Mandarin speech — into a playable vanilla Minecraft 1.20.1 redstone note-block contraption. No mods, no resource packs, no MIDI transcription.*
 
+---
+
+## Demo（《小幸運》純原版 1.20.1 實錄）
+
+[![《小幸運》Minecraft 原版紅石音符盒實錄預覽](https://github.com/changrun1/noteblock-resynth/releases/download/v2.0/demo_preview.gif)](https://github.com/changrun1/noteblock-resynth/releases/download/v2.0/demo_little_happiness.mp4)
+
+- 🔊 **[點此觀看完整有聲實錄（MP4，36 秒）](https://github.com/changrun1/noteblock-resynth/releases/download/v2.0/demo_little_happiness.mp4)** — 無資源包、無模組，連右下角原版無障礙字幕「播放音階盒」都在即時跳動。
+- 📦 **[直接下載《小幸運》Datapack（免裝 Python，直接丟進 1.20.1 存檔 `datapacks/`）](https://github.com/changrun1/noteblock-resynth/releases/download/v2.0/little_happiness_music_pack.zip)** — 65,019 顆音符盒、長 7,796 格、支援播完一鍵重播。
+
+---
+
+## 這和一般的 MIDI 轉音符盒哪裡不一樣？
+
+傳統工具（如 Note Block Studio）是把樂譜／MIDI 對應到音高，播不出人聲與歌詞。這個專案把音符盒當成**聲學合成器**：
+
+- **頻譜層逼近，而非 MIDI 轉譜**：直接拿遊戲 16 種音符盒 `.ogg` 原檔（照 OpenAL `AL_PITCH` 重取樣變調）當固定字典，做**功率域稀疏卷積 NMF**，每 game tick（50 ms）以最多 52 顆音符盒疊加逼近人聲共振峰與伴奏；並用 pYIN 抽出主旋律交給 `harp` 強化辨識度。
+- **把真實遊戲引擎限制寫進求解器**：納入 247 個 OpenAL 靜態聲道上限（每個音會佔住聲道直到音檔播完）、音符盒 48 格線性距離衰減、同音疊加上限，以及沙子（`snare`）掉落所需的玻璃支撐與層間避讓。
+- **真的開無頭 1.20.1 伺服器逐顆驗證**：透過 [tools/redstone_test.py](tools/redstone_test.py) 自動起伺服器建圖並探針記錄每個音符盒的觸發 `gametime`，確保 616 / 616 顆音符盒在首播與一鍵重播都精準落在 `按下 + 1 + 歌曲 tick`。
+
+```mermaid
+flowchart LR
+    A["音檔 (.mp4/.mp3/.wav)"] --> B["Demucs 人聲分離"]
+    B --> C["pYIN 主旋律 (harp)"]
+    B --> D["稀疏卷積 NMF (16×25 遊戲音色字典)"]
+    C --> E["名額與 247 聲道分配器"]
+    D --> E
+    E --> F["v2 雙層紅石佈局 (52 格/tick)"]
+    F --> G["Datapack (分區建造 + 一鍵重播)"]
+    F --> H["遊戲內物理模擬 (A/B 對比音檔)"]
 ```
-python -m noteblock.make_song --song 小幸運                       # 有人聲的歌
-python -m noteblock.make_song --song Summer --instrumental        # 純樂器
-python -m noteblock.make_song --song 小幸運 --install 新的世界3     # 順便裝進世界（舊的會備份）
+
+---
+
+## 快速開始（Quick Start）
+
+### 1. 環境安裝
+
+需要 Python 3.10+、ffmpeg（讀取 `.mp4`/`.mp3` 用）與本機安裝的 Minecraft Java 版（會自動從 `.minecraft/assets` 讀取 16 個音符盒 `.ogg`，不需要手動解包；若要手動指定目錄，可設環境變數 `MINECRAFT_DIR` 或放到 `minecraft/sounds/note/*.ogg`）。
+
+```bash
+pip install -r requirements.txt
 ```
 
-需要：`music/<歌名>.mp4`、從遊戲 assets 解出的 `minecraft/sounds/note/*.ogg`、Python 套件 librosa / numpy / scipy / soundfile / torch / demucs。
+### 2. 產生紅石 Datapack
 
-遊戲裡：`/reload` →（剛放進去的 datapack 要 `/datapack enable "file/music_pack"`）→ 在空地執行 `/function music:play` → 出現「建造完成」後按起點旁的按鈕。
+把音樂檔（支援 `.mp4` / `.mp3` / `.wav` / `.flac` / `.m4a` / `.ogg`）放進 `music/`，或直接給音檔路徑：
 
-## 流程
+```bash
+# 有人聲的歌（預設：harp 主旋律 → 人聲 NMF → 伴奏 NMF × 0.7）
+python -m noteblock.make_song --song 小幸運
 
-| 步驟 | 模組 | 做什麼 |
-|---|---|---|
-| 分離 | `noteblock/separate.py` | Demucs 拆成人聲／伴奏（快取在 `output/separated/`） |
-| 求解 | `noteblock/solver.py` | 以 16 種音色 × 25 音高的遊戲音色當字典，做稀疏卷積 NMF；人聲旋律用 pYIN 交給 harp；再依「旋律 → 人聲 → 伴奏」把強度量化成整數次數 |
-| 佈局 | `noteblock/layout.py` | 把每個音放到實際的方塊位置，產生 datapack（建造、強制載入、指令方塊控制台） |
-| 模擬 | `noteblock/simulate.py` | 依方塊位置、鏡頭路徑、距離衰減、聲道上限渲染成音訊，做對比音檔 |
-| 驗證 | `tools/redstone_test.py` | 在無頭 1.20.1 伺服器上蓋測試結構，逐 tick 記錄每個音符盒的觸發時間 |
+# 純樂器（跳過 Demucs，直接整首做 NMF）
+python -m noteblock.make_song --song Summer --instrumental
 
-## 電路（v2）
+# 順便安裝進指定 Minecraft 存檔（舊的 music_pack 會先備份）
+python -m noteblock.make_song --song 小幸運 --install 新的世界3
+```
 
-- 兩層獨立的中繼器線：上層負責偶數 tick、下層負責奇數 tick。啟動時用兩個指令方塊錯開 1 tick（指令方塊被觸發後固定隔 1 tick 執行）。
-- 每段 3 格、每 2 tick 走一段（波前每 tick 前進 1.5 格）；每段的紅石粉往 z 兩側各 13 格，每層每段 52 個音符盒。
-- 沙子（snare）底下放玻璃支撐，並避開奇數層同一格。
-- 建造時分區強制載入（一次約 510 格），蓋完就解除；播放時只保留控制台 4 個區塊。
-- 鏡頭：玩家騎在隱形盔甲座上（視角自由），重複型指令方塊每 tick 推 1.5 格，走滿 tick 數自動結束。
+輸出位置：
+- `output/datapack_v2_<歌名>/music_pack/`：可直接放進世界 `datapacks/` 的資料包
+- `output/compare/v2電路/`：原曲、遊戲內物理模擬音檔、以及三段 A/B 對比音檔
 
-## 遊戲限制（求解時都有算進去）
+### 3. 進遊戲建造與播放（Minecraft Java 1.20.1）
 
-- 每 tick 最多 52 個音符盒；同一個音最多疊 5 個（疊加 = 變大聲）。
-- 同時發聲最多 247 個（OpenAL 音源池），每個音佔聲道直到音檔播完。
-- 音符盒音量 3.0 → 48 格內線性衰減；變調是重取樣（音高越高越短）。
-- 加總音量很大：遊戲音量 100% 時會破音，需要時把「主音量 × 唱片機/音符盒」調到約 10%。
+1. `/reload`（首次放入請執行 `/datapack enable "file/music_pack"`）
+2. 飛到空曠處執行 `/function music:play`（建議先 `/weather clear`）
+3. 等待約 30 秒分區建造完成，出現「建造完成！」後按下起點旁的石頭按鈕
+4. 玩家會自動騎上隱形盔甲座沿波前移動（視角自由），播完自動傳回起點按鈕旁，**可直接原地再按重播**
 
-## 驗證過的事（tools/redstone_test.py）
+> **音量提醒**：每 tick 同時觸發數十顆音符盒，遊戲音量 100% 時會嚴重削波破音。建議把「主音量 × 唱片機／音符盒」調到約 **10%**。
 
-- v2：616 個音符盒全部在「按下後 1 tick + 歌曲 tick」觸發，樂器、音高、上方空氣、沙子都正確。
-- 舊版（`legacy/`）的奇數 tick 靠活塞，實際延遲 2 tick 而非設計的 3 tick，奇數層每個音都早 1 tick。
-- 整首歌（6000+ 格）分區建造約 30 秒完成，抽樣的遠端方塊正確，建完只剩控制台被強制載入。
+---
 
-## 資料夾
+## v2 紅石電路設計
 
-- `noteblock/`：正式流程
-- `tools/`：伺服器驗證
-- `experiments/`：研究紀錄（母音、子音、說話盲測、額外音效、人聲優化等），保留原樣，部分腳本的路徑已經過時
-- `legacy/`：一年前的第一版（逐幀 NNLS、v1 電路）
-- `output/`、`music/`、`minecraft/`：不進版控
+- **雙層獨立中繼器線**：上層（`y=3`）負責偶數 tick、下層（`y=0`）負責奇數 tick；啟動時由兩個指令方塊精準錯開 1 game tick。
+- **波前速度**：每段長 3 格、每 2 gt 走一段（1.5 格/tick）；每段紅石粉向 `z` 兩側延伸各 13 格，每層每段 52 顆音符盒。
+- **一鍵重播脈衝**：啟動紅石塊維持 3–4 gt 後由指令方塊鏈自動復位，下降緣緊跟波前把整條 6000+ 格電路清回低電位，不需要重建即可重播。
+- **分區強制載入**：建造時一次只 `forceload` 約 510 格（≤100 區塊），建完即解除；播放時只保留起點控制台 4 個區塊，其餘由跟隨鏡頭移動的玩家動態載入。
+- **沙子支撐避讓**：偶數層 `snare` 底下自動放玻璃支撐，並在分配時避開奇數層同一格。
 
-## 研究結論（耳朵說了算）
+---
 
-- 人聲優化版（harp 主旋律＋人聲 NMF＋伴奏）綜合最好；說話的盲測，沒聽過的句子大約聽得懂 85–90%。
-- 子音做不出來：遊戲 tick 是 50 ms，比子音粗太多。
-- 生物頭、門、活塞等額外音效：沒有證據有幫助（對照組的白噪音分數一樣好）。
-- 指標（chroma、Mel 相似度）只適合比較音符盒版本之間的差異，不能取代聽。
+## 驗證紀錄（`tools/redstone_test.py`）
+
+- **v2 電路首播與重播**：在真實無頭 1.20.1 伺服器上，616 顆測試音符盒在首播與未重建直接重播時，**全部 616 / 616 顆精準於 `按下 + 1 + 歌曲 tick` 觸發**，樂器、音高、上方空氣與沙子支撐 0 錯誤。
+- **抓出舊版硬體 Bug**：同一套探針測出舊版（`legacy/`）用活塞推紅石塊的奇數層實際延遲是 2 gt 而非設計的 3 gt，導致奇數層全部早 1 tick。
+- **長曲分區建造**：整首歌（6000+ 格）分區建造約 30 秒完成，遠端抽樣方塊全數正確，結束後只剩控制台 4 區塊被強制載入。
+
+---
+
+## 實驗結論（耳朵說了算）
+
+`experiments/` 保留了整個研究過程的腳本（部分舊路徑僅作紀錄）：
+
+- **人聲與說話可懂度**：人聲優化版（`harp` 主旋律＋人聲 NMF＋伴奏）綜合聽感最好；針對未聽過的中文句子做盲測，純音符盒說話約有 **85–90%** 可懂度。
+- **子音是物理極限**：Minecraft 1 tick = 50 ms，比子音瞬態粗太多，單獨加子音噪音層沒有幫助。
+- **額外紅石音效無效**：實測把生物頭、門、活塞、鐘等紅石可觸發音效加進 NMF 字典，結果**對照組的白噪音分數一樣好**，沒有證據能提升還原度，故不納入正式流程。
+- **指標僅供參考**：chroma、Mel 相似度適合比較不同音符盒版本之間的差異，不能取代實際用耳朵聽。
+
+---
+
+## 專案結構
+
+| 路徑 | 說明 |
+|---|---|
+| `noteblock/separate.py` | 音檔讀取與 Demucs 人聲／伴奏分離（自動使用 CUDA／CPU） |
+| `noteblock/game.py` | 自動從本地或 `.minecraft/assets` 載入音符盒原檔並依 `AL_PITCH` 變調 |
+| `noteblock/solver.py` | 功率域稀疏卷積 NMF、pYIN 主旋律與 247 聲道／52 格分配器 |
+| `noteblock/layout.py` | v2 雙層紅石座標配置、分區建造與一鍵重播 datapack 產生器 |
+| `noteblock/simulate.py` | 依實際方塊座標、鏡頭軌跡、距離衰減與聲道上限渲染遊戲內模擬音訊 |
+| `noteblock/make_song.py` | 一鍵 CLI 入口（分離 → 求解 → datapack → 模擬 → 安裝進世界） |
+| `tools/redstone_test.py` | 無頭 1.20.1 伺服器自動化時序、重播與分區建造驗證工具 |
+| `experiments/` | 實驗紀錄（母音、子音、中文說話盲測、額外音效對照組等） |
+| `legacy/` | 第一版原型（逐幀 NNLS、v1 活塞紅石電路） |
+
+---
+
+## License
+
+[MIT](LICENSE)

@@ -95,14 +95,8 @@ class Server:
         raise TimeoutError(pat)
 
 
-def main():
-    cmds = test_song()
-    tmp = ROOT / "output" / "redstone_test"
-    tmp.mkdir(parents=True, exist_ok=True)
-    (tmp / "test_song.json").write_text(json.dumps(cmds), encoding="utf-8")
-    placements = g2.write_datapack(cmds, tmp)
-
-    # 全新的平坦世界
+def init_server_files():
+    """準備全新平坦世界與伺服器設定。"""
     world = SRV / "world"
     if world.exists():
         shutil.rmtree(world)
@@ -114,6 +108,41 @@ def main():
         "simulation-distance=4"]) + "\n")
     dps = world / "datapacks"
     dps.mkdir(parents=True)
+    return dps
+
+
+def _parse_run(lines, placements):
+    scores, press = {}, None
+    for l in lines:
+        m = re.search(r"(n\d+|#press) has (-?\d+) \[first\]", l)
+        if m:
+            if m.group(1) == "#press":
+                press = int(m.group(2))
+            else:
+                scores[int(m.group(1)[1:])] = int(m.group(2))
+    missing = [i for i in range(len(placements)) if i not in scores]
+    offs = {}
+    for i, p in enumerate(placements):
+        if i in scores:
+            offs.setdefault(scores[i] - press - p["tick"], []).append(i)
+    rep = {"notes": len(placements), "fired": len(scores), "never_fired": len(missing),
+           "offset_histogram(觸發gametime-按下-歌曲tick)": {k: len(v) for k, v in sorted(offs.items())}}
+    if missing:
+        rep["missing_examples"] = [placements[i] for i in missing[:10]]
+    if len(offs) > 1:
+        main_off = max(offs, key=lambda k: len(offs[k]))
+        rep["wrong_timing_examples"] = [dict(placements[i], off=k) for k, v in offs.items() if k != main_off for i in v[:5]]
+    return rep
+
+
+def main():
+    cmds = test_song()
+    tmp = ROOT / "output" / "redstone_test"
+    tmp.mkdir(parents=True, exist_ok=True)
+    (tmp / "test_song.json").write_text(json.dumps(cmds), encoding="utf-8")
+    placements = g2.write_datapack(cmds, tmp)
+
+    dps = init_server_files()
     shutil.copytree(tmp / "music_pack", dps / "music_pack")
     write_probe(placements, dps)
 
@@ -129,42 +158,33 @@ def main():
         s.send("function probe:check")
         s.wait_for("CHECK_DONE", timeout=60)
         bad = [l for l in s.log if "BAD n" in l or "NOAIR n" in l]
-        # 按下開始按鈕：在按鈕位置放紅石塊；同一 tick 記錄 gametime
+        # 連續測兩次播放，驗證啟動脈衝復位與一鍵重播
         bx, by, bz = ORIGIN[0] - 6, ORIGIN[1] + 5, ORIGIN[2] + 3
-        s.send(f"setblock {bx} {by} {bz} minecraft:redstone_block")
-        s.send("execute store result score #press first run time query gametime")
-        time.sleep(4)
-        s.send("scoreboard players get #press first")
-        for i in range(len(placements)):  # 函式內的指令輸出不會印到主控台，要直接從主控台查
-            s.send(f"scoreboard players get n{i} first")
-        s.send("say DUMP_DONE")
-        s.wait_for("DUMP_DONE", timeout=120)
+        run_logs = []
+        for r in range(2):
+            if r > 0:
+                s.send(f"setblock {bx} {by} {bz} minecraft:stone_button[face=floor]")
+                time.sleep(1)
+                s.send("scoreboard players reset * first")
+                time.sleep(0.5)
+            mark = len(s.log)
+            s.send(f"setblock {bx} {by} {bz} minecraft:redstone_block")
+            s.send("execute store result score #press first run time query gametime")
+            time.sleep(5)
+            s.send("scoreboard players get #press first")
+            for i in range(len(placements)):  # 函式內的指令輸出不會印到主控台，要直接從主控台查
+                s.send(f"scoreboard players get n{i} first")
+            s.send(f"say DUMP_DONE_{r}")
+            s.wait_for(f"DUMP_DONE_{r}", timeout=120)
+            run_logs.append(s.log[mark:])
     finally:
         s.send("stop")
         s.p.wait(timeout=60)
 
-    scores = {}
-    press = None
-    for l in s.log:
-        m = re.search(r"(n\d+|#press) has (-?\d+) \[first\]", l)
-        if m:
-            if m.group(1) == "#press":
-                press = int(m.group(2))
-            else:
-                scores[int(m.group(1)[1:])] = int(m.group(2))
-    missing = [i for i in range(len(placements)) if i not in scores]
-    offs = {}
-    for i, p in enumerate(placements):
-        if i in scores:
-            offs.setdefault(scores[i] - press - p["tick"], []).append(i)
-    rep = {"notes": len(placements), "fired": len(scores), "never_fired": len(missing),
-           "offset_histogram(觸發gametime-按下-歌曲tick)": {k: len(v) for k, v in sorted(offs.items())},
-           "bad_state": len(bad), "bad_examples": bad[:10]}
-    if missing:
-        rep["missing_examples"] = [placements[i] for i in missing[:10]]
-    if len(offs) > 1:
-        main_off = max(offs, key=lambda k: len(offs[k]))
-        rep["wrong_timing_examples"] = [dict(placements[i], off=k) for k, v in offs.items() if k != main_off for i in v[:5]]
+    rep = _parse_run(run_logs[0], placements)
+    rep["bad_state"] = len(bad)
+    rep["bad_examples"] = bad[:10]
+    rep["replay"] = _parse_run(run_logs[1], placements)
     (tmp / "report.json").write_text(json.dumps(rep, ensure_ascii=False, indent=2), encoding="utf-8")
     (tmp / "server_log.txt").write_text("\n".join(s.log), encoding="utf-8")
     print(json.dumps(rep, ensure_ascii=False, indent=2))
@@ -192,11 +212,7 @@ def main_v1():
                 placements.append(dict(c, x=t + 3, y=4, z=i + 1))
             else:
                 placements.append(dict(c, x=t, y=-1, z=-(i + 1)))
-    world = SRV / "world"
-    if world.exists():
-        shutil.rmtree(world)
-    dps = world / "datapacks"
-    dps.mkdir(parents=True)
+    dps = init_server_files()
     shutil.copytree(tmp / "music_pack", dps / "music_pack")
     write_probe(placements, dps)
     s = Server()
@@ -237,23 +253,10 @@ def main_v1():
     print(json.dumps(rep, ensure_ascii=False, indent=2))
 
 
-if __name__ == "__main__":
-    if "--v1" in sys.argv:
-        main_v1()
-    elif "--build" in sys.argv:
-        build_test(sys.argv[sys.argv.index("--build") + 1])
-    else:
-        main()
-
-
 def build_test(dp_dir, n_samples=40):
     """完整歌曲 datapack 的建造測試：分區建造能否完成、遠端方塊是否正確、結束後強制載入是否只剩起點。"""
     placements = json.load(open(Path(dp_dir) / "placements.json", encoding="utf-8"))
-    world = SRV / "world"
-    if world.exists():
-        shutil.rmtree(world)
-    dps = world / "datapacks"
-    dps.mkdir(parents=True)
+    dps = init_server_files()
     shutil.copytree(Path(dp_dir) / "music_pack", dps / "music_pack")
     step = max(1, len(placements) // n_samples)
     sample = placements[::step]
@@ -286,3 +289,12 @@ def build_test(dp_dir, n_samples=40):
     rep = {"build_seconds": round(build_s), "sections_logged": len(prog), "samples": len(sample), "bad": len(bad),
            "bad_examples": bad[:5], "forceload_after_build": [l[-160:] for l in fq if "query" in l.lower() or "force" in l.lower()][:4]}
     print(json.dumps(rep, ensure_ascii=False, indent=2))
+
+
+if __name__ == "__main__":
+    if "--v1" in sys.argv:
+        main_v1()
+    elif "--build" in sys.argv:
+        build_test(sys.argv[sys.argv.index("--build") + 1])
+    else:
+        main()
