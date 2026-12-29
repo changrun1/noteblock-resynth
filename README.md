@@ -8,9 +8,9 @@
 
 ## Demo（《小幸運》純原版 1.20.1 實錄）
 
-[![《小幸運》Minecraft 原版紅石音符盒實錄預覽](https://github.com/changrun1/noteblock-resynth/releases/download/v2.0/demo_preview.gif)](https://github.com/changrun1/noteblock-resynth/releases/download/v2.0/demo_little_happiness.mp4)
+https://github.com/user-attachments/assets/2825e779-7dad-4c0f-8420-79814546d73f
 
-- 🔊 **[點此觀看完整有聲實錄（MP4，36 秒）](https://github.com/changrun1/noteblock-resynth/releases/download/v2.0/demo_little_happiness.mp4)** — 無資源包、無模組，連右下角原版無障礙字幕「播放音階盒」都在即時跳動。
+- 🔊 **[原始高畫質有聲實錄（MP4，37 秒）](https://github.com/changrun1/noteblock-resynth/releases/download/v2.0/demo_little_happiness.mp4)** — 無資源包、無模組，連右下角原版無障礙字幕「播放音階盒」都在即時跳動。
 - 📦 **[直接下載《小幸運》Datapack（免裝 Python，直接丟進 1.20.1 存檔 `datapacks/`）](https://github.com/changrun1/noteblock-resynth/releases/download/v2.0/little_happiness_music_pack.zip)** — 65,019 顆音符盒、長 7,796 格、支援播完一鍵重播。
 
 ---
