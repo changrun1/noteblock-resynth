@@ -4,19 +4,17 @@ English · [繁體中文](README.zh-TW.md)
 
 **Turn audio into a playable note-block machine in vanilla Minecraft Java 1.20.1.** Instead of converting MIDI notes to blocks, this project uses the game's original note-block sounds as a constrained acoustic synthesizer, approximating vocals, speech, and accompaniment.
 
-## Demo
+## Demo: v3 minecart prototype
 
-https://github.com/user-attachments/assets/b58d5718-343c-4a78-b126-87d6ae6454d4
+https://github.com/user-attachments/assets/13851969-b975-49fd-bd2e-362fb5bf3515
 
-*Let It Go — experimental melody-first audio fit on the original v2.0 moving-listener redstone layout. Recorded directly in vanilla Java 1.20.1. The game audio is produced by physical note blocks; no original recording is mixed into it. A construction data pack builds the machine, then it is disabled and removed. The original command blocks start the redstone wave and move the listener at its speed.*
+*Let It Go — 30-second highlight (1:03–1:33 of the full gameplay recording). Actual vanilla Minecraft Java 1.20.1 gameplay and note-block audio, with no original recording or simulated soundtrack mixed in. A minecart follows a folded redstone sound field; playback requires no commands, command blocks, mods, resource packs or data packs. The build uses a temporary construction pack that is removed before playback.*
 
-**[Watch the full performance (3:49, MP4)](https://github.com/changrun1/noteblock-resynth/releases/download/v2.0/Let-It-Go-full-gameplay.mp4)** · [Download the short highlight (MP4)](https://github.com/changrun1/noteblock-resynth/releases/download/v2.0/Let-It-Go-moving-highlight-clean.mp4)
+The full 225-second machine uses **90,338 note blocks**. Two complete server-side playbacks verified that every note fired exactly once at its intended tick, with a physical return trip in between.
 
-[Before playback: only the built-in vanilla data pack is enabled](docs/vanilla-only.png) · [Optional English technical subtitles (SRT)](docs/Let-It-Go-full-gameplay.en.srt).
+> v3 is an experimental prototype shown here. The released v2.0 code and downloadable data pack below still use the original moving-listener blueprint.
 
-[Original v2.0 demo (A Little Happiness, MP4)](https://github.com/changrun1/noteblock-resynth/releases/download/v2.0/demo_little_happiness.mp4) · [Download the v2.0 build data pack](https://github.com/changrun1/noteblock-resynth/releases/download/v2.0/little_happiness_music_pack.zip)
-
-> The demo uses an experimental melody-first fitting objective on the released v2.0 redstone blueprint. The download below still contains the released v2.0 algorithm.
+[Earlier v2.0 full-length performance (MP4)](https://github.com/changrun1/noteblock-resynth/releases/download/v2.0/Let-It-Go-full-gameplay.mp4) · [Original v2.0 demo (A Little Happiness, MP4)](https://github.com/changrun1/noteblock-resynth/releases/download/v2.0/demo_little_happiness.mp4) · [Download the v2.0 build data pack](https://github.com/changrun1/noteblock-resynth/releases/download/v2.0/little_happiness_music_pack.zip)
 
 ## How it works
 
@@ -41,7 +39,7 @@ flowchart LR
 
 ### Experimental melody-first renderer
 
-The newer experimental fitting objective prioritizes the main melody, then vocal intelligibility, then accompaniment. It estimates the dominant vocal pitch, aligns the harmonic energy to the available note-block pitches, and reduces competing accompaniment where the melody is active. The original v2.0 linear redstone layout, one-game-tick timing, start button, and moving listener remain unchanged.
+The newer experimental fitting objective prioritizes the main melody, then vocal intelligibility, then accompaniment. It estimates the dominant vocal pitch, aligns the harmonic energy to the available note-block pitches, and reduces competing accompaniment where the melody is active. The earlier experimental renderer used the original v2.0 linear layout. The v3 minecart prototype instead folds the redstone paths around a rail corridor, keeping the wave and the minecart synchronized at 0.4 blocks per game tick.
 
 ## Quick start (released v2.0)
 
@@ -75,7 +73,7 @@ Generated data packs are placed under `output/datapack_v2_*/music_pack/`. Copy t
 ## Validation and limitations
 
 - The released v2.0 circuit's first playback and replay were tested on an actual headless Java 1.20.1 server: all 616 test note blocks fired at their intended tick.
-- The experimental melody-first fit is constrained to the original v2.0 note-block slots (including sand support) and the modeled OpenAL source budget. The full gameplay recording is the end-to-end listening test.
+- The v3 prototype's full-song redstone timings and return trip were verified on a vanilla server, and its gameplay recording was captured from a real Java client riding the minecart. Its solver and world layout remain experimental.
 - At 20 game ticks per second, attacks and consonants cannot be reproduced perfectly. The sound is an approximation, not a copy of the original waveform.
 - Spectrum and melody scores help screen examples, but do not replace listening tests or measure song recognition directly.
 

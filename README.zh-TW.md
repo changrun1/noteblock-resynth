@@ -8,16 +8,19 @@
 
 ---
 
-## Demo（純原版 1.20.1 實錄）
+## Demo：v3 礦車原型（純原版 1.20.1 實錄）
 
-https://github.com/user-attachments/assets/b58d5718-343c-4a78-b126-87d6ae6454d4
+https://github.com/user-attachments/assets/13851969-b975-49fd-bd2e-362fb5bf3515
 
-**[Let It Go 完整實機錄影（3:49，MP4）](https://github.com/changrun1/noteblock-resynth/releases/download/v2.0/Let-It-Go-full-gameplay.mp4)** · [短版精華（MP4）](https://github.com/changrun1/noteblock-resynth/releases/download/v2.0/Let-It-Go-moving-highlight-clean.mp4) · [播放前僅啟用原版資料包的畫面](docs/vanilla-only.png)
+**Let It Go，完整實錄的 1:03–1:33 精華。** 真實遊戲畫面及音符盒音訊，未混入原曲或模擬音軌。以礦車同步蛇形紅石聲場，播放時不需要指令、指令方塊、資料包、模組或資源包；建造用的資料包會在播放前移除。
 
-新版預覽採用實驗性的主旋律優先擬合，沿用 v2.0 移動聆聽的紅石藍圖。建造資料包已停用；指令方塊負責啟動和移動玩家，所有音訊由實際音階盒播放。下方下載仍為 v2.0 發行版。
+全曲約 225 秒、90,338 顆音符盒。原版伺服器連續兩次驗證，每顆音符均在預定 tick 恰好觸發一次，礦車也能經實體鐵軌回程。
 
-- 🔊 **[原始高畫質有聲實錄（MP4，37 秒）](https://github.com/changrun1/noteblock-resynth/releases/download/v2.0/demo_little_happiness.mp4)** — 無資源包、無模組，連右下角原版無障礙字幕「播放音階盒」都在即時跳動。
-- 📦 **[直接下載《小幸運》Datapack（免裝 Python，直接丟進 1.20.1 存檔 `datapacks/`）](https://github.com/changrun1/noteblock-resynth/releases/download/v2.0/little_happiness_music_pack.zip)** — 65,019 顆音符盒、長 7,796 格、支援播完一鍵重播。
+> v3 目前是實驗原型；下方程式與下載仍為 v2.0 發行版。
+
+- [先前 v2.0 完整實錄（MP4）](https://github.com/changrun1/noteblock-resynth/releases/download/v2.0/Let-It-Go-full-gameplay.mp4)
+- [原始《小幸運》高畫質有聲實錄（MP4）](https://github.com/changrun1/noteblock-resynth/releases/download/v2.0/demo_little_happiness.mp4)
+- [v2.0 版《小幸運》Datapack](https://github.com/changrun1/noteblock-resynth/releases/download/v2.0/little_happiness_music_pack.zip)
 
 ---
 
