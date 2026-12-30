@@ -1,0 +1,16 @@
+1
+00:00:00,200 --> 00:00:04,500
+Minecraft Java 1.20.1 | Vanilla note-block playback
+
+2
+00:00:04,500 --> 00:00:09,000
+58,621 note blocks on a continuous redstone circuit.
+
+3
+00:00:09,000 --> 00:00:14,000
+The original command blocks move the listener with the redstone signal.
+The sound is entirely from the game.
+
+4
+00:03:44,000 --> 00:03:48,500
+End of the continuous performance.
