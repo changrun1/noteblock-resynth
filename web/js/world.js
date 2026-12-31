@@ -59,14 +59,14 @@ async function regionFile(chunks) {
 const byRegion = list => { const m = new Map(); for (const c of list) { const k = `r.${c[0] >> 5}.${c[1] >> 5}.mca`; m.has(k) ? m.get(k).push(c) : m.set(k, [c]); } return m; };
 
 function chunkTags(grid, data) {
-  const S = wires(grid), tag = S.map(({ name, p }) => ({ Name: 'minecraft:' + name, ...(Object.keys(p).length ? { Properties: p } : {}) })), extra = tag.push({ Name: 'minecraft:bedrock' }) - 1, snow = S.findIndex(s => s.name === 'snow_block'), biomes = { palette: ['minecraft:snowy_plains'] }, list = [];
+  const S = wires(grid), tag = S.map(({ name, p }) => ({ Name: 'minecraft:' + name, ...(Object.keys(p).length ? { Properties: p } : {}) })), extra = tag.push({ Name: 'minecraft:bedrock' }) - 1, dirt = tag.push({ Name: 'minecraft:dirt' }) - 1, grass = tag.push({ Name: 'minecraft:grass_block', Properties: { snowy: 'false' } }) - 1, biomes = { palette: ['minecraft:plains'] }, list = [];
   const { x0, y0, z0, nx, ny, nz, v } = grid;
   for (let cx = x0 / 16; cx < (x0 + nx) / 16; cx++) for (let cz = Math.floor(z0 / 16); cz < (z0 + nz) / 16; cz++) {
     const sections = [];
     for (let sy = -4; sy < 20; sy++) {
       const pal = [], at = new Map(), idx = new Uint16Array(4096), use = k => { let i = at.get(k); if (i === undefined) { at.set(k, i = pal.length); pal.push(k); } return i; };
       if (sy > -3) { sections.push({ Y: nb(sy), block_states: { palette: [tag[0]] }, biomes }); continue; }
-      for (let y = 0, o = 0; y < 16; y++) { const wy = sy * 16 + y, gy = wy - GROUND; for (let z = 0; z < 16; z++) for (let x = 0; x < 16; x++, o++) { const X = cx * 16 + x, Z = cz * 16 + z; let k = grid.has(X, gy, Z) ? v[grid.at(X, gy, Z)] : 0; if (!k && wy < -61) k = wy === -64 ? extra : snow; idx[o] = use(k); } }
+      for (let y = 0, o = 0; y < 16; y++) { const wy = sy * 16 + y, gy = wy - GROUND; for (let z = 0; z < 16; z++) for (let x = 0; x < 16; x++, o++) { const X = cx * 16 + x, Z = cz * 16 + z; let k = grid.has(X, gy, Z) ? v[grid.at(X, gy, Z)] : 0; if (!k && wy < -61) k = wy === -64 ? extra : wy === -63 ? dirt : grass; idx[o] = use(k); } }
       const bs = { palette: pal.map(k => tag[k]) };
       if (pal.length > 1) { const w = Math.max(4, 32 - Math.clz32(pal.length - 1)), per = 64 / w | 0, d = new BigUint64Array(Math.ceil(4096 / per)), lohi = new Uint32Array(d.buffer); for (let i = 0; i < 4096; i++) { const s = (i % per) * w, q = 2 * (i / per | 0); if (s < 32) { lohi[q] |= idx[i] << s; if (s + w > 32) lohi[q + 1] |= idx[i] >>> 32 - s; } else lohi[q + 1] |= idx[i] << s - 32; } bs.data = d; }
       sections.push({ Y: nb(sy), block_states: bs, biomes });
@@ -80,7 +80,7 @@ function chunkTags(grid, data) {
 function saveFiles(version, data, name) {
   const spawn = [START - 1, RAIL_Y + GROUND, -2], noise = (settings, biome_source) => ({ type: 'minecraft:noise', settings, biome_source });
   const gen = { bonus_chest: nb(0), seed: nl(1), [data > 4000 ? 'generate_structures' : 'generate_features']: nb(0), dimensions: {
-    'minecraft:overworld': { type: 'minecraft:overworld', generator: { type: 'minecraft:flat', settings: { features: nb(0), lakes: nb(0), biome: 'minecraft:snowy_plains', layers: [{ block: 'minecraft:bedrock', height: ni(1) }, { block: 'minecraft:snow_block', height: ni(2) }], structure_overrides: [] } } },
+    'minecraft:overworld': { type: 'minecraft:overworld', generator: { type: 'minecraft:flat', settings: { features: nb(0), lakes: nb(0), biome: 'minecraft:plains', layers: [{ block: 'minecraft:bedrock', height: ni(1) }, { block: 'minecraft:dirt', height: ni(1) }, { block: 'minecraft:grass_block', height: ni(1) }], structure_overrides: [] } } },
     'minecraft:the_nether': { type: 'minecraft:the_nether', generator: noise('minecraft:nether', { type: 'minecraft:multi_noise', preset: 'minecraft:nether' }) },
     'minecraft:the_end': { type: 'minecraft:the_end', generator: noise('minecraft:end', { type: 'minecraft:the_end' }) } } };
   const D = { DataVersion: ni(data), version: ni(19133), Version: { Id: ni(data), Name: version, Series: 'main', Snapshot: nb(0) }, LevelName: name, GameType: ni(1), allowCommands: nb(1), initialized: nb(1), WasModded: nb(0), Time: nl(0), LastPlayed: nl(Date.now()), DataPacks: { Enabled: ['vanilla'], Disabled: [] } };

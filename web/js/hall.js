@@ -7,7 +7,7 @@ const SEGS = [[[1, 13], [15, 29], [31, 45]], [[ZT + 1, ZT + 13], [ZT + 15, ZT + 
 const RAIL_Y = 13, FEET = RAIL_Y + .0625 - .35, EYE = FEET + 1.62, LAG = 1.6, MAX_DIST = 48, PAN = .1913;
 const SAND = [[8, 12, 17, 23, 31, 41], [9, 13, 18, 25, 33, 43]];     // 可放沙子（小鼓）的 |z|，上下列交錯
 const REPS = [4, 4, 4, 4, 4, 4, 4], XS = -17, START = XS - REPS.length - 7, LAUNCH = 8, FIRST = 2 * 28 + 14;
-const ICE = 'packed_ice', SNOW = 'snow_block', TRUNK = 'blue_ice';
+const BASE = 'spruce_planks', FLOOR = 'dirt', TRUNK = 'dark_oak_planks';
 
 /** 第 k 步（= tick >> 1）在哪一欄、哪一列 */
 const cell = k => { const c = Math.floor(k / 15), r = k % 15; return [3 * (4 * c + (r >> 2)), r & 3]; };
@@ -62,7 +62,7 @@ class Hall {
   }
 }
 
-const BLOCK = { harp2: SNOW, bassattack: 'oak_planks', bd: 'stone', snare: 'sand', hat: 'glass', guitar: 'white_wool', flute: 'clay', bell: 'gold_block', icechime: ICE,
+const BLOCK = { harp2: FLOOR, bassattack: 'oak_planks', bd: 'stone', snare: 'sand', hat: 'glass', guitar: 'white_wool', flute: 'clay', bell: 'gold_block', icechime: 'packed_ice',
   xylobone: 'bone_block', iron_xylophone: 'iron_block', cow_bell: 'soul_sand', didgeridoo: 'pumpkin', bit: 'emerald_block', banjo: 'hay_block', pling: 'glowstone',
   trumpet: 'waxed_copper_block', trumpet_exposed: 'waxed_exposed_copper', trumpet_weathered: 'waxed_weathered_copper', trumpet_oxidized: 'waxed_oxidized_copper' };
 const NAME = { harp2: 'harp', bassattack: 'bass', bd: 'basedrum', icechime: 'chime', xylobone: 'xylophone' };      // 音檔 → 方塊狀態裡的樂器名
@@ -84,8 +84,8 @@ class Grid {
 /** 音符 [{tick,x,y,z,seg,instrument,note}] → Grid：音符、12 條主幹、肋骨、鐵軌、車站、點火電路 */
 function circuit(notes, T) {
   const B = new Grid(T), far = new Map(), put = (x, y, z, b) => B.put(x, y, z, b);
-  const dust = (x, y, z, base = ICE) => { put(x, y - 1, z, base); put(x, y, z, 'redstone_wire'); };
-  const rep = (x, y, z, way, delay = 1, base = ICE) => { put(x, y - 1, z, base); put(x, y, z, `repeater[delay=${delay},facing=${FACE[way]}]`); };
+  const dust = (x, y, z, base = BASE) => { put(x, y - 1, z, base); put(x, y, z, 'redstone_wire'); };
+  const rep = (x, y, z, way, delay = 1, base = BASE) => { put(x, y - 1, z, base); put(x, y, z, `repeater[delay=${delay},facing=${FACE[way]}]`); };
   let last = 0;
   for (const n of notes) {
     const x0 = cell((n.tick >> 1) - n.seg)[0], k = `${x0},${n.y},${Math.sign(n.z)}`, b = BLOCK[n.instrument];
@@ -101,21 +101,21 @@ function circuit(notes, T) {
       dust(x0, h, zt, TRUNK);
       if (c < last) { rep(x0 + 1, h, zt, [1, 0], ROWS[c % 4], TRUNK); dust(x0 + 2, h, zt, TRUNK); }
       for (const s of p ? [Math.sign(zt)] : [-1, 1]) for (let z = Math.abs(zt) + 1; z <= (far.get(`${x0},${y},${s}`) ?? 0); z++)
-        z === SEGS[p][1][0] - 1 || z === SEGS[p][2][0] - 1 ? rep(x0, h, z * s, [0, s], 1, SNOW) : dust(x0, h, z * s, SNOW);
+        z === SEGS[p][1][0] - 1 || z === SEGS[p][2][0] - 1 ? rep(x0, h, z * s, [0, s], 1, BASE) : dust(x0, h, z * s, BASE);
     }
   }
   station(put, dust, rep);
   const R = rails(T), end = Math.max(...R.keys()) + 1;
-  for (const [x, [kind, power]] of R) { put(x, RAIL_Y - 1, 0, power === 'source' ? 'redstone_block' : SNOW); put(x, RAIL_Y, 0, `${kind}[powered=${power === 'on' || power === 'source'}]`); }
+  for (const [x, [kind, power]] of R) { put(x, RAIL_Y - 1, 0, power === 'source' ? 'redstone_block' : BASE); put(x, RAIL_Y, 0, `${kind}[powered=${power === 'on' || power === 'source'}]`); }
   put(end, RAIL_Y, 0, 'gold_block'); put(end, RAIL_Y + 1, 0, 'stone_button[face=floor,facing=north]');
-  for (let x = START - 4; x < START + 4; x++) for (let z = -5; z < 4; z++) if (z < 0 || x < START - (z ? 0 : 1)) put(x, RAIL_Y - 1, z, SNOW);      // 上車平台
+  for (let x = START - 4; x < START + 4; x++) for (let z = -5; z < 4; z++) if (z < 0 || x < START - (z ? 0 : 1)) put(x, RAIL_Y - 1, z, BASE);      // 上車平台
   return B;
 }
 
 /** 起點：右前方柱子上的按鈕 → 起點鐵軌、延遲線 → 點火 → 三座螺旋梯 → 12 條主幹 */
 function station(put, dust, rep) {
   const y = RAIL_Y, X = START, h = y - 3;
-  put(X - 1, y, 0, 'gold_block'); put(X - 1, y - 1, 0, SNOW);                                  // 靠背：鐵軌供電時把車往 +x 推
+  put(X - 1, y, 0, 'gold_block'); put(X - 1, y - 1, 0, BASE);                                  // 靠背：鐵軌供電時把車往 +x 推
   put(X + 3, y + 1, 1, 'gold_block'); put(X + 2, y + 1, 1, 'stone_button[face=wall,facing=west]');
   dust(X + 3, y, 1); for (let x = X; x < X + 4; x++) dust(x, y, 2);
   rep(X, y, 1, [0, -1], LAUNCH / 2);
@@ -126,7 +126,7 @@ function station(put, dust, rep) {
   for (let i = 1; i < 8; i++) dust(XS + i, h, 0);
   for (const z of [-4, 4]) {
     rep(XS + 1, h, z, [1, 0]);
-    for (const [o, b] of [[2, 'sticky_piston[facing=east]'], [3, 'redstone_block'], [5, 'sticky_piston[facing=east]'], [6, 'redstone_block']]) { put(XS + o, h, z, b); put(XS + o, h - 1, z, ICE); }
+    for (const [o, b] of [[2, 'sticky_piston[facing=east]'], [3, 'redstone_block'], [5, 'sticky_piston[facing=east]'], [6, 'redstone_block']]) { put(XS + o, h, z, b); put(XS + o, h - 1, z, BASE); }
   }
   for (const [z, k] of [[-4, 1], [0, 4], [4, 1]]) { rep(XS + 8, h, z, [1, 0], k); dust(XS + 9, h, z); rep(XS + 10, h, z, [1, 0]); dust(XS + 11, h, z); }
   rep(-5, h, 0, [1, 0]);
