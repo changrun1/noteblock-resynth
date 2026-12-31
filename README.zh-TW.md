@@ -6,6 +6,8 @@
 
 *Resynthesize any audio track — including singing vocals & Mandarin speech — into a playable vanilla Minecraft 1.20.1 redstone note-block contraption. No mods, no resource packs, no MIDI transcription.*
 
+**[開啟網頁轉換器 →](https://changrun1.github.io/noteblock-resynth/zh-TW.html)** · [English](https://changrun1.github.io/noteblock-resynth/)
+
 ---
 
 ## Demo：v3 礦車原型（純原版 1.20.1 實錄）
@@ -45,6 +47,18 @@ flowchart LR
 ```
 
 ---
+
+## 瀏覽器版（不用安裝 Python）
+
+**[開啟網頁轉換器](https://changrun1.github.io/noteblock-resynth/zh-TW.html)**。使用支援 WebGPU 的桌面版 Chrome 或 Edge；不必安裝 Python、架設伺服器或自行建置本專案。
+
+1. 選擇 Minecraft Java 版本（26.2 或 1.20.1）。先用官方啟動器安裝並開啟該版本一次，再選擇遊戲的 `assets/objects` 資料夾（Windows：`%APPDATA%/.minecraft/assets/objects`；macOS：`~/Library/Application Support/minecraft/assets/objects`；Linux：`~/.minecraft/assets/objects`）。網頁只讀取並快取所需音色。
+2. 選擇音檔（或按 **使用 4 秒測試訊號**，不需自備音檔）、選擇音檔內容、開始轉換。有人聲的歌曲首次需下載約 67 MB 的 UVR Kim_Vocal_2 模型及 ONNX 執行庫；純音樂與自備分軌模式不需要該模型。音訊與音色在瀏覽器本機處理，不會上傳；下載模型及執行庫需網路。
+3. 試聽模擬結果、下載世界 ZIP，將解壓縮的世界資料夾放進遊戲的 `saves`，使用對應 Java 版本開啟。依網頁建議調低唱片機／音階盒音量，上礦車並按開始按鈕。
+
+試用建議先選短片段，裁切後最長 10 分鐘。速度視 GPU 而定；本專案不重新散布 Minecraft 遊戲音色。
+
+開發者可查看 `web/` 靜態網頁；`tests/web_world_server.py` 能把測試世界放進官方伺服器，逐顆核對音符盒的觸發時間。
 
 ## v3 新版礦車流程（Minecraft Java 版本選擇）
 

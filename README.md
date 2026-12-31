@@ -4,6 +4,8 @@ English · [繁體中文](README.zh-TW.md)
 
 **Turn audio into a playable note-block machine in vanilla Minecraft Java Edition.** Instead of converting MIDI notes to blocks, this project uses the game's original note-block sounds as a constrained acoustic synthesizer, approximating vocals, speech, and accompaniment.
 
+**[Try the browser converter →](https://changrun1.github.io/noteblock-resynth/)** · [繁體中文](https://changrun1.github.io/noteblock-resynth/zh-TW.html)
+
 ## Demo: v3 minecart prototype
 
 https://github.com/user-attachments/assets/13851969-b975-49fd-bd2e-362fb5bf3515
@@ -40,6 +42,18 @@ flowchart LR
 ### Experimental melody-first renderer
 
 The newer experimental fitting objective prioritizes the main melody, then vocal intelligibility, then accompaniment. It estimates the dominant vocal pitch, aligns the harmonic energy to the available note-block pitches, and reduces competing accompaniment where the melody is active. The earlier experimental renderer used the original v2.0 linear layout. The v3 minecart prototype instead folds the redstone paths around a rail corridor, keeping the wave and the minecart synchronized at 0.4 blocks per game tick.
+
+## Browser version (no Python)
+
+**[Open the browser converter](https://changrun1.github.io/noteblock-resynth/)** in a desktop Chrome or Edge browser with WebGPU. No Python, server, build command or installation of this project is required.
+
+1. Choose the target Minecraft Java version (26.2 or 1.20.1). Install and launch that version once with the official launcher, then select its `assets/objects` folder (Windows: `%APPDATA%/.minecraft/assets/objects`; macOS: `~/Library/Application Support/minecraft/assets/objects`; Linux: `~/.minecraft/assets/objects`). The converter reads and caches only the required note-block sounds.
+2. Select an audio file (or click **Try a 4-second test signal**), choose the audio mode, and click **Convert**. Song mode downloads the ~67 MB UVR Kim_Vocal_2 model and ONNX runtime on first use. Instrumental and separate-stem modes do not need that model. Audio and sound assets are processed in the browser, not uploaded; model and runtime downloads require an internet connection.
+3. Listen to the simulated preview, download the world ZIP, extract its world folder into your Minecraft `saves` directory, and open it in the matching Java version. Lower the Jukebox/Note Blocks volume to the recommended level, sit in the minecart, and press the button.
+
+Start with a short excerpt if you are testing. The maximum input duration is 10 minutes after cropping. Conversion time depends on your GPU. The game sound assets are not redistributed.
+
+For developers, the same static app is in `web/`; `tests/web_world_server.py` loads a downloaded test world into an official server and checks when every note block fires.
 
 ## Quick start (v3, version-aware minecart)
 

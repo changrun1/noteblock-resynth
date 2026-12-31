@@ -1,0 +1,36 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Note Block Resynth</title>
+<style>
+:root{color-scheme:light dark;--bg:#f4f2ec;--card:#fff;--ink:#22211e;--dim:#6b675e;--line:#dcd8cd;--go:#3f7d3a;--goink:#fff;--bad:#a8321f}
+@media(prefers-color-scheme:dark){:root{--bg:#1b1c1a;--card:#262824;--ink:#eceae2;--dim:#a19d92;--line:#3b3e38;--go:#6cb35f;--goink:#10200d;--bad:#f0907c}}
+*{box-sizing:border-box}[hidden]{display:none!important}body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.6 system-ui,"Microsoft JhengHei",sans-serif}
+main{max-width:640px;margin:0 auto;padding:40px 20px 80px}h1{font-size:28px;margin:0 0 4px;letter-spacing:.02em}h2{font-size:17px;margin:0 0 10px}p{margin:0 0 12px}.dim{color:var(--dim);font-size:14px}
+section{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:18px 20px;margin-top:16px}
+.row{display:grid;grid-template-columns:1fr 1fr;gap:12px}.row>*{min-width:0}label{display:block;font-size:14px;color:var(--dim)}select,input[type=text],input[type=number]{width:100%;margin-top:4px;padding:9px 10px;font:inherit;color:var(--ink);background:var(--bg);border:1px solid var(--line);border-radius:6px}
+.drop{display:block;border:2px dashed var(--line);border-radius:8px;padding:22px 14px;text-align:center;cursor:pointer;color:var(--ink);font-size:16px}.drop:hover,.drop:focus-within{border-color:var(--go)}.drop input{position:absolute;opacity:0;width:1px;height:1px}.drop b{display:block;color:var(--go);overflow-wrap:anywhere}
+button,.btn{display:block;width:100%;padding:13px;font:600 17px system-ui,"Microsoft JhengHei",sans-serif;text-align:center;text-decoration:none;color:var(--goink);background:var(--go);border:0;border-radius:8px;cursor:pointer}button:disabled{opacity:.4;cursor:default}:focus-visible{outline:3px solid var(--go);outline-offset:2px}
+.track{height:8px;background:var(--line);border-radius:4px;overflow:hidden}#bar{height:100%;width:0;background:var(--go);transition:width .2s}audio{width:100%;margin:4px 0 14px}ol{margin:14px 0 0;padding-left:22px}code{background:var(--bg);padding:1px 5px;border-radius:4px;overflow-wrap:anywhere}#error{color:var(--bad);border-color:var(--bad)}details{margin-top:12px}summary{cursor:pointer;color:var(--dim);font-size:14px}
+</style></head><body><main>
+<nav class="dim" style="text-align:right;margin-bottom:12px">English · <a href="zh-TW.html">繁體中文</a> · <a href="https://github.com/changrun1/noteblock-resynth">GitHub</a></nav><h1>Note Block Resynth</h1><p class="dim">Turn audio into a playable minecart-powered Minecraft world. Audio and sound assets are processed locally, not uploaded. First-time vocal separation downloads a ~67 MB model and runtime from third parties.</p>
+
+<section><h2>Audio</h2>
+<div id="one"><label class="drop">Choose or drop an audio file<b id="songName"></b><input id="song" type="file" accept="audio/*,video/mp4,.flac,.m4a"></label></div>
+<p class="dim" style="margin:8px 0 0"><button id="sample" type="button" style="font-size:14px;padding:8px;background:transparent;color:var(--go);border:1px solid var(--line)">Try a 4-second test signal (no audio file needed)</button></p>
+<div id="two" class="row" hidden><label class="drop">Vocals<b id="vocName"></b><input id="voc" type="file" accept="audio/*"></label><label class="drop" id="bgBox">Backing track<b id="bgName"></b><input id="bg" type="file" accept="audio/*"></label></div>
+<div class="row" style="margin-top:14px"><label>Audio mode<select id="mode"><option value="song">Song with vocals</option><option value="inst">Instrumental</option><option value="stems">Separate stems</option></select></label>
+<label>Minecraft Java version<select id="version"><option>26.2</option><option>1.20.1</option></select></label></div>
+<details><summary>Name and time range</summary><label style="margin-top:8px">World name<input id="name" type="text" maxlength="60"></label><div class="row" style="margin-top:12px"><label>Start (seconds)<input id="from" type="number" min="0" step="1" placeholder="0"></label><label>End (seconds)<input id="to" type="number" min="1" step="1" placeholder="End"></label></div></details>
+</section>
+
+<section id="sounds" hidden><h2>Minecraft sound assets (once per version)</h2><p>Install and launch the target Minecraft Java version once, then select its assets/objects folder below. Only the note-block sounds needed for synthesis are read.</p><p><code>%APPDATA%\.minecraft\assets\objects</code><br><span class="dim">macOS: <code>~/Library/Application Support/minecraft/assets/objects</code><br>Linux: <code>~/.minecraft/assets/objects</code></span></p><label class="drop">Choose or drop the folder<input id="assets" type="file" webkitdirectory></label></section>
+<p id="have" class="dim" style="margin:12px 2px 0" hidden>Sound assets ready for this version.</p>
+
+<section><button id="go" disabled>Convert</button><p id="why" class="dim" style="margin:8px 0 0;text-align:center"></p>
+<div id="progress" hidden style="margin-top:14px" aria-live="polite"><div style="display:flex;justify-content:space-between"><span id="stage"></span><span id="pct" class="dim"></span></div><div class="track"><div id="bar"></div></div></div></section>
+<p class="dim">Use desktop Chrome or Edge with WebGPU enabled. Start with a short clip; maximum duration is 10 minutes.</p><section id="error" role="alert" hidden></section>
+
+<section id="result" hidden><h2>Result</h2><p id="facts" class="dim"></p><audio id="audio" controls></audio><a id="save" class="btn">Download world</a>
+<ol><li>Extract the ZIP, place the world folder in Minecraft’s <code>saves</code> directory (next to <code>assets</code>), and open it in Java <span id="ver"></span>.</li><li>In Music & Sounds, set Jukebox/Note Blocks to <b id="slider"></b> or lower; turn Music off.</li><li>Sit in the minecart, face down the tracks and press the button ahead on the right.</li></ol><p class="dim" style="margin:12px 0 0">The preview simulates the sound in the minecart. It is not a game recording.</p></section>
+</main>
+<script src="js/prep.js"></script><script src="js/gpu.js"></script><script src="js/synth.js"></script><script src="js/hearing.js"></script><script src="js/hall.js"></script><script src="js/solve.js"></script><script src="js/sounds.js"></script><script src="js/output.js"></script><script src="js/world.js"></script><script src="js/app.js"></script>
+</body></html>
