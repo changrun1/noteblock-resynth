@@ -17,7 +17,8 @@ button,.btn{display:block;width:100%;padding:13px;font:600 17px system-ui,"Micro
 <div id="one"><label class="drop">Choose or drop an audio file<b id="songName"></b><input id="song" type="file" accept="audio/*,video/mp4,.flac,.m4a"></label></div>
 <div id="two" class="row" hidden><label class="drop">Vocals<b id="vocName"></b><input id="voc" type="file" accept="audio/*"></label><label class="drop" id="bgBox">Backing track<b id="bgName"></b><input id="bg" type="file" accept="audio/*"></label></div>
 <div class="row" style="margin-top:14px"><label>Audio mode<select id="mode"><option value="song">Song with vocals</option><option value="inst">Instrumental</option><option value="stems">Separate stems</option></select></label>
-<label>Minecraft Java version<select id="version"><option>26.2</option><option>1.20.1</option></select></label></div>
+<label>Minecraft Java version<select id="version"><option value="26.2">26.2+ (with copper trumpet)</option><option value="1.20.1">1.20.1+ (widest compatibility)</option></select></label></div>
+<p class="dim" style="margin:8px 0 0">Newer Minecraft versions can open and upgrade older worlds, not the other way around. Pick 1.20.1+ for maximum compatibility, or 26.2+ to include the 4 copper trumpet note blocks.</p>
 <details><summary>Name and time range</summary><label style="margin-top:8px">World name<input id="name" type="text" maxlength="60"></label><div class="row" style="margin-top:12px"><label>Start (seconds)<input id="from" type="number" min="0" step="1" placeholder="0"></label><label>End (seconds)<input id="to" type="number" min="1" step="1" placeholder="End"></label></div></details>
 </section>
 

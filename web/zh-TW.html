@@ -17,7 +17,8 @@ button,.btn{display:block;width:100%;padding:13px;font:600 17px system-ui,"Micro
 <div id="one"><label class="drop">選音檔，或拖進來<b id="songName"></b><input id="song" type="file" accept="audio/*,video/mp4,.flac,.m4a"></label></div>
 <div id="two" class="row" hidden><label class="drop">人聲<b id="vocName"></b><input id="voc" type="file" accept="audio/*"></label><label class="drop" id="bgBox">伴奏<b id="bgName"></b><input id="bg" type="file" accept="audio/*"></label></div>
 <div class="row" style="margin-top:14px"><label>音檔內容<select id="mode"><option value="song">有人唱歌</option><option value="inst">純音樂</option><option value="stems">我有分軌（人聲＋伴奏）</option></select></label>
-<label>Minecraft Java 版本<select id="version"><option>26.2</option><option>1.20.1</option></select></label></div>
+<label>Minecraft Java 版本<select id="version"><option value="26.2">26.2+（含銅製小喇叭）</option><option value="1.20.1">1.20.1+（相容最多版本）</option></select></label></div>
+<p class="dim" style="margin:8px 0 0">新版遊戲可以開啟並自動升級舊版世界，反之不行。想給最多版本開選 1.20.1+；想多用 4 種銅製小喇叭音色選 26.2+。</p>
 <details><summary>名稱與範圍</summary><label style="margin-top:8px">世界名稱<input id="name" type="text" maxlength="60"></label><div class="row" style="margin-top:12px"><label>從第幾秒<input id="from" type="number" min="0" step="1" placeholder="0"></label><label>到第幾秒<input id="to" type="number" min="1" step="1" placeholder="結尾"></label></div></details>
 </section>
 
