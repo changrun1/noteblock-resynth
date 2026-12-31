@@ -18,6 +18,25 @@ async function takeSounds(files) {
   }
   await save('sounds', state.sounds); refresh();
 }
+async function loadBundledSounds(version) {
+  if (!missing(version)) return true;
+  state.loadingSounds = true; refresh();
+  try {
+    const entries = Object.entries(VERSIONS[version].sounds).filter(([, h]) => !state.sounds[h]);
+    await Promise.all(entries.map(async ([name, h]) => {
+      const r = await fetch(`sounds/${version}/${name}.ogg`);
+      if (!r.ok) throw new Error(`${name}.ogg (${r.status})`);
+      state.sounds[h] = new Uint8Array(await r.arrayBuffer());
+    }));
+    await save('sounds', state.sounds);
+    return true;
+  } catch (e) {
+    console.warn('Bundled sounds unavailable, falling back to folder picker:', e);
+    return false;
+  } finally {
+    state.loadingSounds = false; refresh();
+  }
+}
 async function rawSounds(version) {
   const raw = {};
   for (const [name, h] of Object.entries(VERSIONS[version].sounds)) { const u = state.sounds[h], rate = oggRate(u), b = await new OfflineAudioContext(1, 1, rate).decodeAudioData(u.slice().buffer); raw[name] = { y: b.getChannelData(0), rate }; }
@@ -69,10 +88,10 @@ async function convert() {
 // ---------------------------------------------------------------- 畫面
 const step = (text, p) => { $('stage').textContent = text; $('bar').style.width = 100 * p + '%'; $('pct').textContent = p ? Math.round(100 * p) + '%' : ''; };
 function refresh() {
-  const mode = $('mode').value, v = $('version').value, n = missing(v), ready = mode === 'stems' ? state.files.voc && state.files.bg : state.files.song;
-  $('one').hidden = mode === 'stems'; $('two').hidden = mode !== 'stems'; $('sounds').hidden = !n; $('have').hidden = !!n;
+  const mode = $('mode').value, v = $('version').value, n = missing(v), loading = !!state.loadingSounds, ready = mode === 'stems' ? state.files.voc && state.files.bg : state.files.song;
+  $('one').hidden = mode === 'stems'; $('two').hidden = mode !== 'stems'; $('sounds').hidden = !n || loading; $('have').hidden = !!n || loading;
   for (const k of ['song', 'voc', 'bg']) $(k + 'Name').textContent = state.files[k]?.name ?? '';
-  $('sample').disabled = state.busy; $('go').disabled = state.busy || !ready || !!n; $('why').textContent = state.busy ? '' : !ready ? L('先選音檔', 'Choose an audio file') : n ? L('還需要 Minecraft 音色', 'Select the Minecraft assets folder') : '';
+  $('go').disabled = state.busy || loading || !ready || !!n; $('why').textContent = state.busy ? '' : loading ? L('載入音色中…', 'Loading sounds…') : !ready ? L('先選音檔', 'Choose an audio file') : n ? L('還需要 Minecraft 音色', 'Select the Minecraft assets folder') : '';
 }
 async function start() {
   state.busy = true; refresh(); $('error').hidden = $('result').hidden = true; $('progress').hidden = false;
@@ -91,25 +110,11 @@ async function walk(e) { if (e.isFile) return NEED.has(e.name) ? [await new Prom
 for (const k of ['song', 'voc', 'bg']) $(k).onchange = e => pick(k, e.target.files[0]);
 $('assets').onchange = async e => { await takeSounds(e.target.files); if (missing($('version').value)) alertSounds(); };
 const alertSounds = () => { $('error').textContent = !zh ? `Missing ${missing($('version').value)} sound files for ${$('version').value}. Install and launch this exact version first, then select assets/objects.` : `這個資料夾裡還缺 ${missing($('version').value)} 個 ${$('version').value} 的音檔。請先在啟動器安裝並開過一次這個版本，再選 .minecraft\\assets\\objects。`; $('error').hidden = false; };
-$('mode').onchange = $('version').onchange = refresh; $('go').onclick = start;
+$('mode').onchange = refresh; $('version').onchange = () => { refresh(); loadBundledSounds($('version').value); }; $('go').onclick = start;
 addEventListener('dragover', e => e.preventDefault());
 addEventListener('drop', async e => {
   e.preventDefault(); const it = [...e.dataTransfer.items].map(i => i.webkitGetAsEntry?.()), dir = it.find(q => q?.isDirectory), f = e.dataTransfer.files[0];
   if (dir) { await takeSounds(await walk(dir)); if (missing($('version').value)) alertSounds(); } else pick($('mode').value === 'stems' ? e.target.closest?.('#bgBox') ? 'bg' : 'voc' : 'song', f);
 });
 addEventListener('beforeunload', e => { if (state.busy) e.preventDefault(); });
-$('sample').onclick = () => {
-  if (state.busy) return;
-  // Non-musical test stimulus: eight identical decaying synthetic pulses.
-  const y = new Float32Array(4 * FS);
-  for (let i = 0; i < y.length; i++) {
-    const t = (i % (FS / 2)) / FS, phase = 2 * Math.PI * 440 * t;
-    const envelope = Math.min(t * 300, (0.5 - t) * 100, 1) * Math.exp(-8 * t);
-    y[i] = .35 * envelope * (Math.sin(phase) + .4 * Math.sin(2 * phase) + .2 * Math.sin(3 * phase));
-  }
-  const b = wav([y, y], FS).blob;
-  $('mode').value = 'inst'; $('from').value = $('to').value = '';
-  $('name').value = 'Note Block Test';
-  pick('song', new File([b], 'test-signal.wav', { type: 'audio/wav' }));
-};
-(async () => { state.sounds = await load('sounds') ?? {}; if (!navigator.gpu) { $('error').textContent = L('這個瀏覽器沒有 WebGPU，請用電腦版 Chrome 或 Edge 開啟。', 'WebGPU is unavailable here. Open in up-to-date desktop Chrome or Edge.'); $('error').hidden = false; } refresh(); })();
+(async () => { state.sounds = await load('sounds') ?? {}; if (!navigator.gpu) { $('error').textContent = L('這個瀏覽器沒有 WebGPU，請用電腦版 Chrome 或 Edge 開啟。', 'WebGPU is unavailable here. Open in up-to-date desktop Chrome or Edge.'); $('error').hidden = false; } await loadBundledSounds($('version').value); })();

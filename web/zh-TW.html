@@ -15,14 +15,13 @@ button,.btn{display:block;width:100%;padding:13px;font:600 17px system-ui,"Micro
 
 <section><h2>歌曲</h2>
 <div id="one"><label class="drop">選音檔，或拖進來<b id="songName"></b><input id="song" type="file" accept="audio/*,video/mp4,.flac,.m4a"></label></div>
-<p class="dim" style="margin:8px 0 0"><button id="sample" type="button" style="font-size:14px;padding:8px;background:transparent;color:var(--go);border:1px solid var(--line)">使用 4 秒測試訊號（不需音檔）</button></p>
 <div id="two" class="row" hidden><label class="drop">人聲<b id="vocName"></b><input id="voc" type="file" accept="audio/*"></label><label class="drop" id="bgBox">伴奏<b id="bgName"></b><input id="bg" type="file" accept="audio/*"></label></div>
 <div class="row" style="margin-top:14px"><label>音檔內容<select id="mode"><option value="song">有人唱歌</option><option value="inst">純音樂</option><option value="stems">我有分軌（人聲＋伴奏）</option></select></label>
 <label>Minecraft Java 版本<select id="version"><option>26.2</option><option>1.20.1</option></select></label></div>
 <details><summary>名稱與範圍</summary><label style="margin-top:8px">世界名稱<input id="name" type="text" maxlength="60"></label><div class="row" style="margin-top:12px"><label>從第幾秒<input id="from" type="number" min="0" step="1" placeholder="0"></label><label>到第幾秒<input id="to" type="number" min="1" step="1" placeholder="結尾"></label></div></details>
 </section>
 
-<section id="sounds" hidden><h2>Minecraft 音色（只需一次）</h2><p>先用官方啟動器安裝並開啟一次目標 Minecraft Java 版本，再選以下 assets/objects 資料夾。網頁只讀取所需的音符盒音色。</p><p><code>%APPDATA%\.minecraft\assets\objects</code><br><span class="dim">macOS: <code>~/Library/Application Support/minecraft/assets/objects</code><br>Linux: <code>~/.minecraft/assets/objects</code></span></p><label class="drop">選資料夾，或拖進來<input id="assets" type="file" webkitdirectory></label></section>
+<section id="sounds" hidden><h2>Minecraft 音色（備用）</h2><p>無法自動載入內建音色。請先用官方啟動器安裝並開啟一次目標 Minecraft Java 版本，再選以下 assets/objects 資料夾。網頁只讀取所需的音符盒音色。</p><p><code>%APPDATA%\.minecraft\assets\objects</code><br><span class="dim">macOS: <code>~/Library/Application Support/minecraft/assets/objects</code><br>Linux: <code>~/.minecraft/assets/objects</code></span></p><label class="drop">選資料夾，或拖進來<input id="assets" type="file" webkitdirectory></label></section>
 <p id="have" class="dim" style="margin:12px 2px 0" hidden>這個版本的音色已就緒。</p>
 
 <section><button id="go" disabled>開始轉換</button><p id="why" class="dim" style="margin:8px 0 0;text-align:center"></p>

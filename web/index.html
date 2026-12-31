@@ -15,14 +15,13 @@ button,.btn{display:block;width:100%;padding:13px;font:600 17px system-ui,"Micro
 
 <section><h2>Audio</h2>
 <div id="one"><label class="drop">Choose or drop an audio file<b id="songName"></b><input id="song" type="file" accept="audio/*,video/mp4,.flac,.m4a"></label></div>
-<p class="dim" style="margin:8px 0 0"><button id="sample" type="button" style="font-size:14px;padding:8px;background:transparent;color:var(--go);border:1px solid var(--line)">Try a 4-second test signal (no audio file needed)</button></p>
 <div id="two" class="row" hidden><label class="drop">Vocals<b id="vocName"></b><input id="voc" type="file" accept="audio/*"></label><label class="drop" id="bgBox">Backing track<b id="bgName"></b><input id="bg" type="file" accept="audio/*"></label></div>
 <div class="row" style="margin-top:14px"><label>Audio mode<select id="mode"><option value="song">Song with vocals</option><option value="inst">Instrumental</option><option value="stems">Separate stems</option></select></label>
 <label>Minecraft Java version<select id="version"><option>26.2</option><option>1.20.1</option></select></label></div>
 <details><summary>Name and time range</summary><label style="margin-top:8px">World name<input id="name" type="text" maxlength="60"></label><div class="row" style="margin-top:12px"><label>Start (seconds)<input id="from" type="number" min="0" step="1" placeholder="0"></label><label>End (seconds)<input id="to" type="number" min="1" step="1" placeholder="End"></label></div></details>
 </section>
 
-<section id="sounds" hidden><h2>Minecraft sound assets (once per version)</h2><p>Install and launch the target Minecraft Java version once, then select its assets/objects folder below. Only the note-block sounds needed for synthesis are read.</p><p><code>%APPDATA%\.minecraft\assets\objects</code><br><span class="dim">macOS: <code>~/Library/Application Support/minecraft/assets/objects</code><br>Linux: <code>~/.minecraft/assets/objects</code></span></p><label class="drop">Choose or drop the folder<input id="assets" type="file" webkitdirectory></label></section>
+<section id="sounds" hidden><h2>Minecraft sound assets (fallback)</h2><p>Could not load bundled sound assets. Install and launch the target Minecraft Java version once, then select its assets/objects folder below. Only the note-block sounds needed for synthesis are read.</p><p><code>%APPDATA%\.minecraft\assets\objects</code><br><span class="dim">macOS: <code>~/Library/Application Support/minecraft/assets/objects</code><br>Linux: <code>~/.minecraft/assets/objects</code></span></p><label class="drop">Choose or drop the folder<input id="assets" type="file" webkitdirectory></label></section>
 <p id="have" class="dim" style="margin:12px 2px 0" hidden>Sound assets ready for this version.</p>
 
 <section><button id="go" disabled>Convert</button><p id="why" class="dim" style="margin:8px 0 0;text-align:center"></p>
