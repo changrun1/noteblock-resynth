@@ -39,8 +39,14 @@ def _find_minecraft_assets():
     return None
 
 
-def _load_asset_index(assets):
+def _load_asset_index(assets, version=None):
     """從 .minecraft/assets/indexes 挑一個含 note/*.ogg 的索引（優先 1.20.1 的 5.json 或最新版本）。"""
+    if version:
+        manifest = assets.parent / "versions" / version / f"{version}.json"
+        if not manifest.is_file():
+            raise FileNotFoundError(f"Install Minecraft Java {version} first (missing {manifest})")
+        idx = json.loads(manifest.read_text(encoding="utf-8"))["assetIndex"]["id"]
+        return json.loads((assets / "indexes" / f"{idx}.json").read_text(encoding="utf-8"))["objects"]
     indexes = list((assets / "indexes").glob("*.json"))
     if not indexes:
         return {}
@@ -61,9 +67,10 @@ def _load_asset_index(assets):
 
 
 class Samples:
-    def __init__(self, prefer_assets=False):
+    def __init__(self, prefer_assets=False, version=None):
         self.cache, self.raw = {}, {}
-        self.prefer_assets = prefer_assets
+        self.version = version or os.environ.get("NOTEBLOCK_MC_VERSION")
+        self.prefer_assets = prefer_assets or bool(self.version)
         self._assets = None
         self._objects = None
 
@@ -73,14 +80,14 @@ class Samples:
             return local
         if self._objects is None:
             self._assets = _find_minecraft_assets()
-            self._objects = _load_asset_index(self._assets) if self._assets else {}
+            self._objects = _load_asset_index(self._assets, self.version) if self._assets else {}
         key = f"minecraft/sounds/note/{name}.ogg"
         if self._assets and key in self._objects:
             h = self._objects[key]["hash"]
             obj_path = self._assets / "objects" / h[:2] / h
             if obj_path.exists():
                 return obj_path
-        if local.exists():
+        if local.exists() and not self.version:
             return local
         raise FileNotFoundError(
             f"找不到音符盒音檔 {name}.ogg。請安裝 Minecraft Java 版（或設定環境變數 MINECRAFT_DIR），"

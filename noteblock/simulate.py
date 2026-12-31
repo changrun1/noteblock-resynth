@@ -70,3 +70,16 @@ def compare(ref, syn):
 def loudness_normalize(y, rms=0.1):
     y = y / (np.sqrt(np.mean(y ** 2)) + 1e-9) * rms
     return np.clip(y, -0.99, 0.99).astype(np.float32)
+
+
+MIX_PERIOD = 0.02   # OpenAL Soft 混音週期：聲音只會在這個網格上開始（真客戶端錄音量到的間隔都是 40/60/80 ms）
+BATCH = 0.0036      # 一個 tick 的 stop+play 指令送完要多久；跨過混音邊界時，後半批晚一個週期才響（實測約 18% 的 tick）
+
+
+def client_timing(T, rng):
+    """真客戶端的觸發時序。回傳 (每 tick 開始時間 [秒], 後半批比例)；長度 T+1，最後一格是結尾的 stopsound。
+    封包在下一個畫面幀處理（0–1/60 秒），再對齊到混音網格。"""
+    arrive = np.arange(T + 1) * 0.05 + rng.uniform(0, 1 / 60, T + 1) + rng.uniform(0, MIX_PERIOD)
+    grid = np.ceil(arrive / MIX_PERIOD) * MIX_PERIOD
+    split = np.clip((arrive + BATCH - grid) / BATCH, 0, 1)
+    return grid, split

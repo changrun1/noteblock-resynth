@@ -19,3 +19,6 @@ MAX_DIST = 48.0         # 音符盒 volume 3 → 48 格內線性衰減 gain = 1 
 # 音符盒在遊戲裡實際播放的 16 種音檔（sounds.json：harp → harp2、bass → bassattack）
 GAME_INSTRUMENTS = ["banjo", "bassattack", "bd", "bell", "bit", "cow_bell", "didgeridoo", "flute",
                     "guitar", "harp2", "hat", "icechime", "iron_xylophone", "pling", "snare", "xylobone"]
+
+# All four timbres use waxed copper so the sound does not change over time.
+TRUMPETS = ("trumpet", "trumpet_exposed", "trumpet_weathered", "trumpet_oxidized")

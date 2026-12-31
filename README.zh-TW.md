@@ -16,7 +16,7 @@ https://github.com/user-attachments/assets/13851969-b975-49fd-bd2e-362fb5bf3515
 
 全曲約 225 秒、90,338 顆音符盒。原版伺服器連續兩次驗證，每顆音符均在預定 tick 恰好觸發一次，礦車也能經實體鐵軌回程。
 
-> v3 目前是實驗原型；下方程式與下載仍為 v2.0 發行版。
+> v3 礦車版原始碼已整合至 main；下方 v2.0 發行檔保持不變。
 
 - [先前 v2.0 完整實錄（MP4）](https://github.com/changrun1/noteblock-resynth/releases/download/v2.0/Let-It-Go-full-gameplay.mp4)
 - [原始《小幸運》高畫質有聲實錄（MP4）](https://github.com/changrun1/noteblock-resynth/releases/download/v2.0/demo_little_happiness.mp4)
@@ -46,7 +46,30 @@ flowchart LR
 
 ---
 
-## 快速開始（Quick Start）
+## v3 新版礦車流程（Minecraft Java 版本選擇）
+
+新版可選擇已安裝的 Minecraft Java 版本：1.20.1 使用原本 16 種音色（400 種音符聲音），26.1 以上若有四種銅塊小號音色，則使用 20 種（500 種音符聲音）。採用上蠟銅塊防止氧化改變音色。最新版求解器保留旋律優先，量化多餘聲音與持續音調變失配，讓樂器依代價競爭，不硬性禁用小號，也不需要 Whisper。音色來自本機遊戲資源，不隨程式散布。
+
+```bash
+pip install -r requirements.txt
+python tools/cart_make.py prep output/my-song --song "my-song.mp3" --version 26.2
+python tools/cart_make.py solve output/my-song --workers 2 --threads 2
+python tools/cart_make.py merge output/my-song
+python tools/cart_make.py render output/my-song
+python tools/cart_check.py output/my-song
+```
+
+已有分離音軌可用 `--stems` 指定含 vocals.wav、background.wav 的資料夾。模擬結果在 `preview.wav`。同一輸出資料夾可續跑，但換 Minecraft 版本請使用新資料夾。
+
+下載完全相同版本的官方 server.jar，確認符合 [Minecraft EULA](https://www.minecraft.net/eula)，並指定對應 Java（1.20.1 要 Java 17、26.2 要 Java 25）：
+
+```bash
+python tools/cart_build.py output/my-song --server-jar /path/to/server.jar --java /path/to/java
+```
+
+將生成的 `output/my-song/world` 放入遊戲 saves 資料夾。建造器會實際檢查方塊、移除臨時建造資料包。坐上礦車，面向 +X 前方按開始按鈕即可純紅石播放。新版已用 26.2 驗證音色與方塊，其他版本及新版整首實機播放仍需進一步驗證。下方原本 v2.0 流程仍保留。
+
+## 快速開始（v2.0）
 
 ### 1. 環境安裝
 

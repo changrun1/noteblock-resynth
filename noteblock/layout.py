@@ -40,6 +40,12 @@ INSTRUMENT_NAME = {  # note_block 的 instrument 屬性值，驗證用
     "xylobone": "xylophone", "xylophone": "xylophone", "iron_xylophone": "iron_xylophone",
     "cow_bell": "cow_bell", "didgeridoo": "didgeridoo", "bit": "bit", "banjo": "banjo", "pling": "pling",
 }
+# Introduced in Java 26.1; the waxed full blocks preserve oxidation stage.
+INSTRUMENT_BLOCK.update(dict(zip(
+    ("trumpet", "trumpet_exposed", "trumpet_weathered", "trumpet_oxidized"),
+    ("minecraft:waxed_copper_block", "minecraft:waxed_exposed_copper",
+     "minecraft:waxed_weathered_copper", "minecraft:waxed_oxidized_copper"))))
+INSTRUMENT_NAME.update({i: i for i in ("trumpet", "trumpet_exposed", "trumpet_weathered", "trumpet_oxidized")})
 
 
 def slots():
