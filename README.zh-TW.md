@@ -10,15 +10,15 @@
 
 ---
 
-## Demo：v3 礦車原型（純原版 1.20.1 實錄）
+## Demo：WebGPU 新版擬合（Minecraft Java 26.2 實錄）
 
-https://github.com/user-attachments/assets/13851969-b975-49fd-bd2e-362fb5bf3515
+[![播放 30 秒實機展示](web/demo/Let-It-Go-preview.jpg)](https://changrun1.github.io/noteblock-resynth/demo/Let-It-Go-26.2-WebGPU-chorus.mp4)
 
-**Let It Go，完整實錄的 1:03–1:33 精華。** 真實遊戲畫面及音符盒音訊，未混入原曲或模擬音軌。以礦車同步蛇形紅石聲場，播放時不需要指令、指令方塊、資料包、模組或資源包；建造用的資料包會在播放前移除。
+**[▶ 播放 30 秒有聲實機展示](https://changrun1.github.io/noteblock-resynth/demo/Let-It-Go-26.2-WebGPU-chorus.mp4)**
 
-全曲約 225 秒、90,338 顆音符盒。原版伺服器連續兩次驗證，每顆音符均在預定 tick 恰好觸發一次，礦車也能經實體鐵軌回程。
+**Let It Go 副歌精華。** 由網頁 WebGPU 轉換器產出的紅石世界，畫面與音符盒音訊均是原版 Minecraft 的實際錄製，未混入原曲或模擬音軌。礦車沿著紅石聲場移動，播放時不需要指令、指令方塊、資料包、模組或資源包。影片仍採用先前的冰雪外觀，目前轉換器已改為木板及草地。
 
-> v3 礦車版原始碼已整合至 main；下方 v2.0 發行檔保持不變。
+[先前 Minecraft 1.20.1 v3 礦車展示](https://github.com/user-attachments/assets/13851969-b975-49fd-bd2e-362fb5bf3515)
 
 - [先前 v2.0 完整實錄（MP4）](https://github.com/changrun1/noteblock-resynth/releases/download/v2.0/Let-It-Go-full-gameplay.mp4)
 - [原始《小幸運》高畫質有聲實錄（MP4）](https://github.com/changrun1/noteblock-resynth/releases/download/v2.0/demo_little_happiness.mp4)

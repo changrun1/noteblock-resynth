@@ -6,15 +6,15 @@ English · [繁體中文](README.zh-TW.md)
 
 **[Try the browser converter →](https://changrun1.github.io/noteblock-resynth/)** · [繁體中文](https://changrun1.github.io/noteblock-resynth/zh-TW.html)
 
-## Demo: v3 minecart prototype
+## Demo: WebGPU resynthesis in Minecraft Java 26.2
 
-https://github.com/user-attachments/assets/13851969-b975-49fd-bd2e-362fb5bf3515
+[![Play the 30-second Minecraft gameplay demo](web/demo/Let-It-Go-preview.jpg)](https://changrun1.github.io/noteblock-resynth/demo/Let-It-Go-26.2-WebGPU-chorus.mp4)
 
-*Let It Go — 30-second highlight (1:03–1:33 of the full gameplay recording). Actual vanilla Minecraft Java 1.20.1 gameplay and note-block audio, with no original recording or simulated soundtrack mixed in. A minecart follows a folded redstone sound field; playback requires no commands, command blocks, mods, resource packs or data packs. The build uses a temporary construction pack that is removed before playback.*
+**[▶ Watch the 30-second gameplay demo (with sound)](https://changrun1.github.io/noteblock-resynth/demo/Let-It-Go-26.2-WebGPU-chorus.mp4)**
 
-The full 225-second machine uses **90,338 note blocks**. Two complete server-side playbacks verified that every note fired exactly once at its intended tick, with a physical return trip in between.
+*Let It Go — a real in-game recording of the world produced by the WebGPU audio converter. The sound comes from vanilla note blocks triggered by redstone; no original recording or simulated soundtrack is mixed in. The minecart follows the redstone sound field, with no commands, command blocks, mods, resource packs or data packs required during playback.* The recording uses the previous ice-and-snow visual layout; the current converter uses wooden planks and plains ground.
 
-> The v3 minecart source is now available on main. The downloadable v2.0 release below remains unchanged.
+[Earlier Minecraft 1.20.1 v3 minecart demo](https://github.com/user-attachments/assets/13851969-b975-49fd-bd2e-362fb5bf3515)
 
 [Earlier v2.0 full-length performance (MP4)](https://github.com/changrun1/noteblock-resynth/releases/download/v2.0/Let-It-Go-full-gameplay.mp4) · [Original v2.0 demo (A Little Happiness, MP4)](https://github.com/changrun1/noteblock-resynth/releases/download/v2.0/demo_little_happiness.mp4) · [Download the v2.0 build data pack](https://github.com/changrun1/noteblock-resynth/releases/download/v2.0/little_happiness_music_pack.zip)
 
